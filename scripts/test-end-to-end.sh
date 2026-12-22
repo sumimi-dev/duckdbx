@@ -20,6 +20,8 @@ set -euo pipefail
 
 package="${1:?usage: test-end-to-end.sh <package.tar.xz>}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# **Whether this machine can run the target's program.**
+. "$repo/scripts/lib-runner.sh"
 
 # **The hash of a file** — the two tools that have it.
 sha256_of() {
@@ -179,21 +181,35 @@ else
 fi
 
 # **The run** — and what it can do.
-out="$(cd "$consumer" && ./target/release/duckdbx-consumer 2>&1 || true)"
-if printf '%s' "$out" | grep -q "duckdb v"; then
-  ok "the program runs and the engine is real"
-else
-  bad "the program runs and the engine is real (said: $out)"
+#
+# **Only where this machine can run it.** The Apple packages are cross-built
+# on a Linux machine, and a program for another platform cannot run here ⇒
+# ⇒ ⇒ so the run is done on a machine of the target (a Mac) ⇒ ⇒ ⇒.
+can_run="no"
+runner=""
+if runner_for "$target"; then
+  can_run="yes"
 fi
-if printf '%s' "$out" | grep -q "parquet 42"; then
-  ok "the Parquet extension is inside the library"
+if [[ "$can_run" == "no" ]]; then
+  echo "--   the program is not run here — this machine cannot run a $target program"
+  echo "    (the link is checked; the run is done on a machine of the target)"
 else
-  bad "the Parquet extension is inside the library (said: $out)"
-fi
-if printf '%s' "$out" | grep -q "json 42"; then
-  ok "the JSON extension is inside the library"
-else
-  bad "the JSON extension is inside the library (said: $out)"
+  out="$(cd "$consumer" && $runner ./target/release/duckdbx-consumer 2>&1 || true)"
+  if printf '%s' "$out" | grep -q "duckdb v"; then
+    ok "the program runs and the engine is real"
+  else
+    bad "the program runs and the engine is real (said: $out)"
+  fi
+  if printf '%s' "$out" | grep -q "parquet 42"; then
+    ok "the Parquet extension is inside the library"
+  else
+    bad "the Parquet extension is inside the library (said: $out)"
+  fi
+  if printf '%s' "$out" | grep -q "json 42"; then
+    ok "the JSON extension is inside the library"
+  else
+    bad "the JSON extension is inside the library (said: $out)"
+  fi
 fi
 
 # **The trap** — a consumer that adds the crate and does not *use* it gets a

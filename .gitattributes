@@ -1,0 +1,7 @@
+# **The data and the scripts are LF.** Git for Windows checks them out with
+# CRLF otherwise, and:
+# - a shell script with CRLF does not run;
+# - a TSV's last column comes with a carriage return on it, and the table
+#   stops matching what the script expects.
+*.tsv text eol=lf
+*.sh text eol=lf

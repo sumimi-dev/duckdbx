@@ -80,6 +80,10 @@ fi
 
 # **Every row is a row** — five fields, and the linker is one of the three.
 while IFS=$'\t' read -r target host linker flags probe; do
+  # **The carriage return** — a checkout on Windows has one at the end of the
+  # line, and it is part of the last field.
+  probe="${probe%$'\r'}"
+
   [[ -z "$target" || "$target" == \#* ]] && continue
   case "$linker" in
     cc|zigcc|msvc) ;;

@@ -24,6 +24,8 @@ set -euo pipefail
 package="${1:?usage: test-corpus.sh <package.tar.xz> <target>}"
 target="${2:?usage: test-corpus.sh <package.tar.xz> <target>}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# **Whether this machine can run the target's program.**
+. "$repo/scripts/lib-runner.sh"
 
 failures=0
 ok() { echo "ok   $1"; }
@@ -228,7 +230,18 @@ else
 fi
 
 # **The run** — the real data, and the account with the manifest.
-if out="$(cd "$consumer" && ./target/release/duckdbx-corpus "$corpus_dir" 2>&1)"; then
+#
+# **Only where this machine can run it** (the Apple packages are cross-built
+# on a Linux machine ⇒ ⇒ ⇒ the run happens on a Mac ⇒ ⇒ ⇒).
+can_run="no"
+runner=""
+if runner_for "$target"; then
+  can_run="yes"
+fi
+if [[ "$can_run" == "no" ]]; then
+  echo "--   the program is not run here — this machine cannot run a $target program"
+  echo "    (the link is checked; the run is done on a machine of the target)"
+elif out="$(cd "$consumer" && $runner ./target/release/duckdbx-corpus "$corpus_dir" 2>&1)"; then
   ok "the engine reads the real data, and the numbers are the manifest's"
   printf '%s\n' "$out" | sed 's/^/    /'
 else

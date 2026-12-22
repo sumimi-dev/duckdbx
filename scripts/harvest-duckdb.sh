@@ -106,6 +106,9 @@ link_plan_row() {
   local plan_target plan_host plan_c plan_flags plan_probe
   [[ -f "$file" ]] || return 1
   while IFS=$'\t' read -r plan_target plan_host plan_c plan_flags plan_probe; do
+    # **The carriage return** — a checkout on Windows may have one at the end
+    # of the line, and it is part of the last field.
+    plan_probe="${plan_probe%$'\r'}"
     [[ -z "$plan_target" || "$plan_target" == \#* ]] && continue
     if [[ "$plan_target" == "$want_target" && "$plan_host" == "$(host_identity)" ]]; then
       printf '%s\t%s\t%s\n' "$plan_c" "$plan_flags" "$plan_probe"
@@ -135,6 +138,7 @@ size_limit_for() {
   fi
   [[ -f "$file" ]] || return 1
   while IFS=$'\t' read -r limit_target limit_bytes; do
+    limit_bytes="${limit_bytes%$'\r'}"
     [[ -z "$limit_target" || "$limit_target" == \#* ]] && continue
     if [[ "$limit_target" == "$want_target" ]]; then
       printf '%s\n' "$limit_bytes"
