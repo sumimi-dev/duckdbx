@@ -1,0 +1,26 @@
+# **How big a product that links this package may be.**
+#
+# The probe is the product's side: a small program plus the engine. Its
+# compressed size is the **floor** of what a product that links this package
+# will be — a product adds its own code, its extensions and its documentation
+# on top of it.
+#
+# **The limit is a build failure, not a note.** The check compiles the probe,
+# compresses it the way a release package is compressed, and stops the build
+# when it is over the line. A number that is only written down is a to-do,
+# and a to-do is not a gate.
+#
+# <target>	<bytes>
+#
+# **25 MB on Windows** — the engine that MSVC produces is bigger than the
+# one clang produces, and the Windows limit is the binding one: a product
+# that links the Windows engine cannot be smaller than it.
+x86_64-pc-windows-msvc	26214400
+aarch64-pc-windows-msvc	26214400
+#
+# **20 MB elsewhere** — the rule the product's own release packages follow
+# (D-086).
+x86_64-unknown-linux-gnu	20971520
+aarch64-unknown-linux-gnu	20971520
+aarch64-apple-darwin	20971520
+x86_64-apple-darwin	20971520

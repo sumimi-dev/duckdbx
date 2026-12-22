@@ -96,7 +96,7 @@ The whole contract is in [docs/package-format.md](docs/package-format.md).
 
 ## The checks
 
-Every package goes through six steps before it is published:
+Every package goes through seven steps before it is published:
 
 1. the files are all there
 2. a C probe **links**
@@ -104,12 +104,23 @@ Every package goes through six steps before it is published:
 4. a Rust probe **links**
 5. a Rust probe **runs**, with the network taken away
 6. the archive is in the format the platform's linker reads
+7. **the product that links this package is small enough**
+
+**The seventh step is the one that matters.** The probe is the product's
+side: a small program plus the engine. Its compressed size is the **floor**
+of what a program that links this package will weigh — and the limit is a
+**build failure**, not a note: **25 MB on Windows, 20 MB elsewhere**
+(`scripts/size-limits.tsv`).
+
+The probe is built in **release**: MSVC folds identical code (`/OPT:ICF`) in
+a release link, and with this DuckDB two functions end up at one address and
+the process dies at startup. A debug probe never sees that.
 
 **Skipped is not passed.** A machine that cannot run the target's binaries
-does steps 1, 2, 4 and 6; the other two are done on a machine of the target.
-The summary says how many of the six were done, and the exit code says what
-happened: `0` all of them passed, `1` one failed, `2` some of them were not
-done here.
+does steps 1, 2, 4, 6 and 7; the other two are done on a machine of the
+target. The summary says how many of the seven were done, and the exit code
+says what happened: `0` all of them passed, `1` one failed, `2` some of them
+were not done here.
 
 **A release holds all six targets or none.** A release whose assets are half
 the targets is a release nobody can use, and the consumer cannot tell which
@@ -122,6 +133,8 @@ build an asset is from. The manifest says which is which.
 | `scripts/harvest-duckdb.sh` | compile DuckDB, package it, check it |
 | `scripts/link-plan.tsv` | which linker a target needs on which host |
 | `scripts/test-link-plan.sh` | the link plan's own test (fast, no build) |
+| `scripts/size-limits.tsv` | how big a product that links a package may be |
+| `scripts/test-size-limits.sh` | the size limits' own test (fast, no build) |
 | `scripts/package-probe/` | the Rust side of the check: link a package and ask it what is inside |
 | `crates/duckdbx` | the link instructions |
 | `crates/duckdbx-cli` | the tool that takes a package (`duckdbx fetch`) |

@@ -115,6 +115,27 @@ link_plan_row() {
   return 1
 }
 
+# **The size limit for a target** — how big a product that links this
+# package may be.
+#
+# **No row is an error.** The table has to cover every target, the same way
+# the link plan does: a target that is not in the table is not one we can
+# make a promise about.
+size_limit_for() {
+  local want_target="$1"
+  local file="$repo/scripts/size-limits.tsv"
+  local limit_target limit_bytes
+  [[ -f "$file" ]] || return 1
+  while IFS=$'\t' read -r limit_target limit_bytes; do
+    [[ -z "$limit_target" || "$limit_target" == \#* ]] && continue
+    if [[ "$limit_target" == "$want_target" ]]; then
+      printf '%s\n' "$limit_bytes"
+      return 0
+    fi
+  done < "$file"
+  return 1
+}
+
 # **The link plan, on its own** — the linker for a target on this machine,
 # and what the Rust probe links with. It is a lookup, not a guess: a target
 # this machine cannot link is an error, never the machine's own compiler.
@@ -876,7 +897,7 @@ check_package() {
   local package_dir="$1"
   local failed=0
   local done_steps=0
-  local total_steps=6
+  local total_steps=7
   local notes=()
   # **The steps, as they came out** — the machine and the world can read
   # them: the manifest carries them, so a package that was checked halfway
@@ -1039,7 +1060,7 @@ check_package() {
     skip "the Rust probe links — this machine has no toolchain for $target" "rust-link" "no toolchain for $target here"
   elif env DUCKDB_LIB_DIR="$probe_dir" DUCKDB_STATIC=1 \
       "${probe_env[@]+"${probe_env[@]}"}" \
-      cargo build --quiet --manifest-path "$repo/scripts/package-probe/Cargo.toml" \
+      cargo build --release --quiet --manifest-path "$repo/scripts/package-probe/Cargo.toml" \
         "${probe_target[@]+"${probe_target[@]}"}" --target-dir "$work/probe-target" > "$work/probe.log" 2>&1; then
     pass "a Rust program links the package the way a product does" "rust-link"
     probe_built="yes"
@@ -1056,9 +1077,17 @@ check_package() {
   # **Where the artifact is** — cargo puts a program that is built for
   # another target under that target's own directory, and one for the
   # machine's own target next to the rest.
-  local probe_artifact="$work/probe-target/$target/debug/$probe_bin"
+  #
+  # **The release one** — a debug program is not what a product ships, and
+  # the difference matters: MSVC folds identical code (`/OPT:ICF`) in a
+  # release link, and with the prebuilt DuckDB two functions end up at one
+  # address and the process dies in `DBConfig`'s constructor. **A debug
+  # probe never sees that crash** ⇒ ⇒ ⇒ so the probe is built the way a
+  # product is built ⇒ ⇒ ⇒ and it is the product's crash that the
+  # checklist catches.
+  local probe_artifact="$work/probe-target/$target/release/$probe_bin"
   if [[ ! -f "$probe_artifact" ]]; then
-    probe_artifact="$work/probe-target/debug/$probe_bin"
+    probe_artifact="$work/probe-target/release/$probe_bin"
   fi
   if [[ "$can_run" != "yes" ]]; then
     skip "the Rust probe runs — this machine is not a $target machine" "rust-run" "run it on a $target machine"
@@ -1079,7 +1108,16 @@ check_package() {
   echo "--- the archive"
   local archive="$package_dir/$(archive_name duckdb_static)"
   if [[ "$target" == *windows* ]]; then
-    skip "the archive is in the format the platform's linker reads — MSVC made it" "archive" "MSVC's own archive"
+    # **MSVC's own archiver reads it** — that is the platform's tool, and
+    # the platform's linker is the one that has to read this file.
+    if [[ -z "$MSVC" || ! -f "$MSVC/lib.exe" ]]; then
+      fail "the archive cannot be read — MSVC's own tools are not here" "archive"
+    elif "$MSVC/lib.exe" /LIST "$(win_path "$archive")" > "$work/lib-list.log" 2>&1; then
+      pass "the archive is in the format the platform's linker reads" "archive"
+    else
+      fail "the archive is not one MSVC's linker can read" "archive"
+      sed 's/^/    /' "$work/lib-list.log" | tail -10 >&2
+    fi
   elif [[ "$target" == *apple* ]]; then
     # **Apple's format** — the symbol table is the member `__.SYMDEF`, and
     # there is no long-name member; the GNU format has the symbol index `/`
@@ -1097,6 +1135,30 @@ check_package() {
     fi
   else
     pass "the archive is in the format the platform's linker reads" "archive"
+  fi
+
+  # **7. the product's own size** — the probe is the product's side: a small
+  # program plus the engine. Its compressed size is the **floor** of what a
+  # product that links this package will be.
+  #
+  # **The limit is a build failure, not a note.** A number that is only
+  # written down is a to-do, and a to-do is not a gate.
+  echo "--- the product's size"
+  local limit limit_bytes
+  if ! limit="$(size_limit_for "$target")"; then
+    fail "there is no size limit for $target — the table has to cover every target" "size"
+  elif [[ "$probe_built" != "yes" || ! -f "$probe_artifact" ]]; then
+    skip "the product's size — there is no probe to measure" "size" "the probe did not link"
+  else
+    # **Compressed the way a release package is compressed** — xz, the same
+    # level, so the number is the same kind of number.
+    limit_bytes="$(xz -6 -c "$probe_artifact" | wc -c | tr -d ' ')"
+    if [[ "$limit_bytes" -gt "$limit" ]]; then
+      fail "the product that links this package is $limit_bytes bytes — the limit is $limit" "size"
+      echo "  the product: $limit_bytes bytes compressed (the limit is $limit)" >&2
+    else
+      pass "the product that links this package is $limit_bytes bytes (the limit is $limit)" "size"
+    fi
   fi
 
   echo "=== the summary"

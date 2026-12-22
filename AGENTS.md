@@ -11,7 +11,7 @@ anybody else who builds on DuckDB.
 **A package is a promise.** Somebody's program links these bytes. When it
 does not work, it is not their bug.
 
-## The six steps
+## The seven steps
 
 Every package is checked before it is published:
 
@@ -21,10 +21,39 @@ Every package is checked before it is published:
 4. a Rust probe **links**
 5. a Rust probe **runs**, with the network taken away
 6. the archive is in the format the platform's linker reads
+7. **the product that links this package is small enough**
+
+**Step 7 is the one that matters.** The probe is the product's side: a small
+program plus the engine. Its compressed size is the **floor** of what a
+product that links this package will be. The limit is in
+`scripts/size-limits.tsv` — **Windows 25 MB, the rest 20 MB** — and
+**over the line is a build failure**, not a note.
+
+**The probe is built in release.** A debug program is not what a product
+ships, and the difference is not cosmetic: MSVC folds identical code
+(`/OPT:ICF`) in a release link, and with the prebuilt DuckDB two functions
+end up at one address and the process dies in `DBConfig`'s constructor. **A
+debug probe never sees that crash** ⇒ ⇒ ⇒ so the probe is built the way a
+product is built ⇒ ⇒ ⇒ and it is the product's crash that the checklist
+catches.
 
 **Skipped is not passed.** A machine that cannot run the target's binaries
-does 1, 2, 4 and 6; 3 and 5 are done on a machine of the target. The summary
-says how many of the six were done.
+does 1, 2, 4, 6 and 7; 3 and 5 are done on a machine of the target. The summary
+says how many of the seven were done.
+
+## The rule
+
+> **编译的产物就地测试，达不到要求，就是失败。**
+
+The engine is compiled, and **immediately** a product is compiled with it, and
+**that product is measured**. Not the package — the product.
+
+**A number that is only written down is a to-do, and a to-do is not a gate.**
+Every size that has ever been written down instead of gated has come back as
+a problem: the Windows engine was 68 MB before anyone asked what a product
+made of it would weigh.
+
+**And the ladder**: duckdbx fails ⇒ dudb is not next ⇒ sumimi is not next.
 
 **The exit code says what happened**: `0` all of them passed, `1` one failed,
 `2` some of them were not done on this machine. A step that is skipped must
@@ -77,6 +106,9 @@ became a package nobody had checked.
 ## Before you push
 
 - The link plan's test passes (`./scripts/test-link-plan.sh`).
+- The size limits' test passes (`./scripts/test-size-limits.sh`).
+- The MSVC tools are found in a PATH (`./scripts/test-msvc-path.sh`).
+- The tool takes a package (`./scripts/test-fetch.sh`).
 - The crates build and their tests pass (`cargo test --workspace`).
 - The scripts parse (`bash -n scripts/*.sh`).
 - A change to the format is a change to `docs/package-format.md` in the same

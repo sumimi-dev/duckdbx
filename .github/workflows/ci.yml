@@ -32,6 +32,9 @@ jobs:
       - name: The MSVC tools in a PATH are found
         run: ./scripts/test-msvc-path.sh
 
+      - name: Every target has a size limit
+        run: ./scripts/test-size-limits.sh
+
   # **The crates** — the link instructions and the tool that takes a package.
   # The engine crate is not a default member: building it compiles DuckDB,
   # which is the other workflow's job.
