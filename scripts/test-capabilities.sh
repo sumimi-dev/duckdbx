@@ -121,15 +121,25 @@ echo "ok   the tool takes the package"
 # **The probe** — built against the package, so that the engine it asks is
 # the engine in the package.
 echo "building the probe against the package"
+# **For the target, not for this machine** — the engine in the package is
+# for the target, and a probe for another architecture cannot link it.
 if ! ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
-      cargo build --release --quiet --target-dir "$work/probe-target" \
+      cargo build --release --quiet --target "$target" \
+      --target-dir "$work/probe-target" \
       --manifest-path "$repo/scripts/capability-probe/Cargo.toml" \
       --features prebuilt >"$work/build.log" 2>&1 ); then
   echo "FAIL the probe does not build against the package"
   tail -20 "$work/build.log" | sed 's/^/    /'
   exit 1
 fi
-probe="$work/probe-target/release/capability-probe"
+probe="$work/probe-target/$target/release/capability-probe"
+if [[ ! -f "$probe" ]]; then
+  probe="$work/probe-target/release/capability-probe"
+fi
+if [[ ! -f "$probe" ]]; then
+  echo "FAIL there is no probe to run"
+  exit 1
+fi
 echo "ok   the probe links the package"
 
 # **The capabilities** — the run.

@@ -100,10 +100,19 @@ The repository's tests are the reason a downstream program can use this:
 | `scripts/test-fetch.sh` | the tool takes a package, checks it against the manifest, and unpacks it where it says |
 | `scripts/test-end-to-end.sh` | **a downstream program, from the package to the query**: fetch → link → run → read a Parquet file and a JSON file — and that a package with the wrong version stops the build |
 | `scripts/test-corpus.sh` | **the engine reads the real data** — the corpus (a real umami snapshot: 8 sites, 7,344,377 rows, the sumimi schema v20) accounted against its manifest |
+| `scripts/test-capabilities.sh` | **the engine's surface** — 159 capabilities (the types, the functions, the joins, the windows, the CTEs, the transactions, the indexes, the macros, the files, the extensions, the errors), each with the answer the engine itself gave |
 | the seven steps | the package is whole, it links (C and Rust), it runs, its archive is in the platform's format, and **the product that links it is small enough** |
 
 **The end-to-end test is the one that says "a downstream program really can
 use this".** It runs on every target the packages are built for.
+
+**The capability test is the one that says the engine in the package is the
+engine it claims to be**: 159 queries — the types, the functions, the joins,
+the windows, the CTEs, the transactions, the indexes, the macros, the files
+(Parquet, JSON, CSV), the extensions that are inside the library, and the
+errors — and every answer has to be the answer the engine gave when the
+answers were written (by the engine itself, built from source, in the same
+DuckDB version).
 
 ## The targets
 

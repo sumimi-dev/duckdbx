@@ -129,11 +129,23 @@ version, so cargo cannot resolve to a different one than the package has.
 | `scripts/test-fetch.sh` | the tool takes a package and checks it |
 | `scripts/test-end-to-end.sh` | **a downstream program, from the package to the query** |
 | `scripts/test-corpus.sh` | **the engine reads the real data** — the corpus (8 sites, 7,344,377 rows, the sumimi schema v20) and its manifest: the engine's numbers and the manifest's numbers have to be the same numbers |
+| `scripts/test-capabilities.sh` | **the engine's surface** — 159 capabilities, each with the answer the engine gave when the answers were written |
 
 **The end-to-end test is the one that matters.** Everything else tests a
 piece; that one walks the whole road a downstream program walks — fetch →
 link → run → read a Parquet file and a JSON file — and it also checks that
 **a package with the wrong version stops the build**.
+
+**The capability test is the one that says the engine in the package is the
+engine it claims to be.** The size of a package says nothing about that; the
+answers do. The answers were written by the engine itself (the one built from
+source, in the same DuckDB version) ⇒ ⇒ ⇒ so a package that is broken, or
+is not the DuckDB it claims to be, answers something else ⇒ ⇒ ⇒.
+
+⇒ **Not every answer is a contract.** The *count* of the installed
+extensions is a property of the build (the cross build could not compile the
+ones that need a C++ library — the x86_64 Apple package knows 4, the arm64
+one 8) ⇒ ⇒ ⇒ and the contract is the three that are loaded.
 
 **The corpus test is the one that says the engine is real.** Everything else
 can be true of an engine that reads toy data. The corpus is a real umami
