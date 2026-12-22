@@ -52,7 +52,10 @@ if [[ -z "$corpus_dir" ]]; then
   fi
   echo "fetching the corpus"
   if ! command -v sumimi-gotest >/dev/null 2>&1; then
-    go install github.com/sumimi-dev/sumimi-gotest/cmd/sumimi-gotest@latest
+    # **From main, not from a release** — the `corpus` command is newer
+    # than the last tag (v0.3.6), and a tool without it prints its usage
+    # and stops.
+    go install github.com/sumimi-dev/sumimi-gotest/cmd/sumimi-gotest@main
     export PATH="$PATH:$(go env GOPATH)/bin"
   fi
   sumimi-gotest corpus --out "$work/corpus"
