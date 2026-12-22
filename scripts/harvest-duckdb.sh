@@ -1186,7 +1186,7 @@ check_tarball() {
 #   scripts/harvest-duckdb.sh out verify <target>
 verify_package() {
   local want="$1"
-  local url="https://github.com/sumimi-dev/dudb/releases/download/duckdb-$version/duckdb-$version-$want.tar.xz"
+  local url="https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-$version/duckdb-$version-$want.tar.xz"
   local file="$work/package.tar.xz"
 
   echo "taking the package: $url"
