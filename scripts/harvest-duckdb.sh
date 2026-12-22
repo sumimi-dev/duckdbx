@@ -41,6 +41,8 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# **The MSVC tools in a PATH** — a library of its own, so that it can be tested.
+. "$repo/scripts/lib-msvc-path.sh"
 out="${1:?the directory the package goes into}"
 
 # **The way** — `cc` is the amalgamation.
@@ -704,12 +706,13 @@ if [[ "$target" == *windows* ]]; then
   # function, so there is no `local` here ⇒ ⇒ ⇒ and a loop variable named
   # `dir` would be the one every function below uses ⇒ ⇒ ⇒.
   msvc_dir=""
-  for msvc_dir in $(echo "$PATH" | tr ':' '\n'); do
-    if [[ -f "$msvc_dir/link.exe" && -f "$msvc_dir/lib.exe" ]]; then
-      MSVC="$msvc_dir"
-      break
-    fi
-  done
+  # **The PATH on Windows** — the entries are separated by `;`, they are
+  # written with backslashes, and they have spaces in them ("Program
+  # Files") ⇒ ⇒ ⇒ so the list is split on both separators ⇒ ⇒ ⇒ and the
+  # backslashes become slashes ⇒ ⇒ ⇒ (the shell has to be able to stat the
+  # file) ⇒ ⇒ ⇒ and the entries are read one by one ⇒ ⇒ ⇒ (a `for` over
+  # `$(...)` would cut "Program Files" in half) ⇒ ⇒ ⇒.
+  MSVC="$(msvc_dir_in_path "$PATH")"
   if [[ -z "$MSVC" ]]; then
     echo "the MSVC tools are not on the PATH — the Windows image has them in the developer command prompt" >&2
     exit 1
