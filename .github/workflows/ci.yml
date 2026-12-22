@@ -1,0 +1,55 @@
+# **The checks** — the things that must hold before a package is published.
+#
+# They are fast on purpose: the link plan is a table, and the crates are
+# small. The package itself is built by the other workflow.
+name: The checks
+
+on:
+  push:
+    branches: [main]
+    paths: ['Cargo.toml', 'Cargo.lock', 'crates/**', 'scripts/**', '.github/workflows/ci.yml']
+  pull_request:
+    paths: ['Cargo.toml', 'Cargo.lock', 'crates/**', 'scripts/**', '.github/workflows/ci.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  # **The link plan** — which linker a target needs on which host. A
+  # combination that is not in the table is an error, never a fallback to the
+  # host's own compiler: that is what made a macOS package on a Linux runner
+  # link with gcc.
+  link-plan:
+    name: The link plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The link plan is complete
+        run: ./scripts/test-link-plan.sh
+
+  # **The crates** — the link instructions and the tool that takes a package.
+  # The engine crate is not a default member: building it compiles DuckDB,
+  # which is the other workflow's job.
+  crates:
+    name: The crates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-targets: false
+
+      - name: They build
+        run: cargo build --workspace --locked
+
+      - name: They pass their tests
+        run: cargo test --workspace --locked
+
+      - name: The scripts are readable
+        run: bash -n scripts/harvest-duckdb.sh scripts/test-link-plan.sh scripts/macos-cross-build.sh

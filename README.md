@@ -1,0 +1,130 @@
+# duckdbx
+
+**The DuckDB that is compiled once and published — for anybody who builds on
+top of DuckDB.**
+
+DuckDB is the engine. Compiling it is 91% to 95% of a build (measured: 11.5 to
+20.8 minutes per target in a release CI, 2m24s on a 16-core Mac). This
+repository compiles it **once per target**, checks the result, and publishes it
+— so that a program links the engine in seconds.
+
+The package holds DuckDB 2.0.1 with the **parquet** and **json** extensions
+compiled in.
+
+## Use it
+
+### 1. Take the package
+
+```sh
+cargo install duckdbx-cli
+export DUCKDB_LIB_DIR="$(duckdbx fetch --target x86_64-unknown-linux-gnu)"
+```
+
+The DuckDB version comes from **your** `Cargo.lock`, so the package and your
+bindings cannot drift apart. The bytes that arrive are checked against the
+hash the release says they have; a package that does not match is not taken.
+
+### 2. Say to link it
+
+```toml
+[dependencies]
+# **Without `bundled`** — that feature is what compiles the amalgamation.
+duckdb = { version = "1", default-features = false }
+# **The link instructions** for the package.
+duckdbx = { version = "0.1", features = ["prebuilt"] }
+```
+
+### 3. Build
+
+```sh
+cargo build --release
+```
+
+That is the whole thing. Without the `bundled` feature, the `duckdb` crate
+links the library that is already on the machine: it reads `DUCKDB_LIB_DIR`
+and says `-lduckdb_static`. The `duckdbx` crate adds what that crate cannot
+say:
+
+- **The whole archive** — the registration of the statically linked
+  extensions lives inside the library and nothing references it, so the
+  linker has to be told to keep it.
+- **The C++ runtime** — `cc` adds it when it compiles the C++ sources; a
+  library that was compiled elsewhere needs it named.
+- **The order** — which decides when the static initializers run.
+- **The version, the extensions and a stamp** — so that a program can ask
+  what it actually linked.
+
+### Two rules
+
+- **`DUCKDB_LIB_DIR` has to be set before `cargo` starts.** The bindings
+  crate reads it in its own build script, and a build script cannot set an
+  environment variable for another crate's build script — that is a rule of
+  cargo, not of this project. So the fetch comes first, the build second.
+- **After `cargo update`, fetch again.** The package is the DuckDB of one
+  version and the bindings are for one version. The `duckdbx` crate checks
+  the two against each other and stops the build when they differ.
+
+## The targets
+
+| target | built on |
+|---|---|
+| `x86_64-unknown-linux-gnu` | `ubuntu-latest` |
+| `aarch64-unknown-linux-gnu` | `ubuntu-24.04-arm` |
+| `aarch64-apple-darwin` | `ubuntu-latest`, with zig |
+| `x86_64-apple-darwin` | `ubuntu-latest`, with zig |
+| `x86_64-pc-windows-msvc` | `windows-latest` |
+| `aarch64-pc-windows-msvc` | `windows-11-arm` |
+
+The compiler is the platform's own: the library has to match the platform the
+official extensions are built with (libc++ on macOS, libstdc++ on Linux, MSVC
+on Windows), or an extension that loads will crash the process.
+
+## What a package holds
+
+```
+libduckdb_static.a      the engine (duckdb_static.lib on Windows)
+duckdb.h                the header
+version.txt             the DuckDB version it was compiled from
+features.txt            the extensions that are compiled in
+link.txt                what a program has to link, and in what order
+link-search.txt         the directories inside the package to look in
+```
+
+The whole contract is in [docs/package-format.md](docs/package-format.md).
+
+## The checks
+
+Every package goes through six steps before it is published:
+
+1. the files are all there
+2. a C probe **links**
+3. a C probe **runs**
+4. a Rust probe **links**
+5. a Rust probe **runs**, with the network taken away
+6. the archive is in the format the platform's linker reads
+
+**Skipped is not passed.** A machine that cannot run the target's binaries
+does steps 1, 2, 4 and 6; the other two are done on a machine of the target.
+The summary says how many of the six were done, and the exit code says what
+happened: `0` all of them passed, `1` one failed, `2` some of them were not
+done here.
+
+**A release holds all six targets or none.** A release whose assets are half
+the targets is a release nobody can use, and the consumer cannot tell which
+build an asset is from. The manifest says which is which.
+
+## This repository
+
+| | |
+|---|---|
+| `scripts/harvest-duckdb.sh` | compile DuckDB, package it, check it |
+| `scripts/link-plan.tsv` | which linker a target needs on which host |
+| `scripts/test-link-plan.sh` | the link plan's own test (fast, no build) |
+| `scripts/package-probe/` | the Rust side of the check: link a package and ask it what is inside |
+| `crates/duckdbx` | the link instructions |
+| `crates/duckdbx-cli` | the tool that takes a package (`duckdbx fetch`) |
+| `crates/engine` | the build of the DuckDB that is packaged — it is not a default member, because building it compiles DuckDB |
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
