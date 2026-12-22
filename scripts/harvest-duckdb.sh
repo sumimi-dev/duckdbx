@@ -125,6 +125,14 @@ size_limit_for() {
   local want_target="$1"
   local file="$repo/scripts/size-limits.tsv"
   local limit_target limit_bytes
+  # **An override** — `DUCKDBX_SIZE_LIMIT` says the limit for every target.
+  # It is there for two things: the test of the gate (which has to be able
+  # to make the gate fail) and the experiment ("what would it take to be
+  # under twenty megabytes?").
+  if [[ -n "${DUCKDBX_SIZE_LIMIT:-}" ]]; then
+    printf '%s\n' "$DUCKDBX_SIZE_LIMIT"
+    return 0
+  fi
   [[ -f "$file" ]] || return 1
   while IFS=$'\t' read -r limit_target limit_bytes; do
     [[ -z "$limit_target" || "$limit_target" == \#* ]] && continue
@@ -1114,7 +1122,7 @@ check_package() {
     # the platform's linker is the one that has to read this file.
     if [[ -z "$MSVC" || ! -f "$MSVC/lib.exe" ]]; then
       fail "the archive cannot be read — MSVC's own tools are not here" "archive"
-    elif "$MSVC/lib.exe" /LIST "$(win_path "$archive")" > "$work/lib-list.log" 2>&1; then
+    elif MSYS2_ARG_CONV_EXCL='*' "$MSVC/lib.exe" /LIST "$(win_path "$archive")" > "$work/lib-list.log" 2>&1; then
       pass "the archive is in the format the platform's linker reads" "archive"
     else
       fail "the archive is not one MSVC's linker can read" "archive"
