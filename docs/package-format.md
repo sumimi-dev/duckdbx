@@ -51,6 +51,7 @@ duckdb-<version>-manifest.json
 | file | what it is |
 |---|---|
 | `libduckdb_static.a` | the engine. On Windows it is `duckdb_static.lib` |
+| `libduckdb_static_extension_autoregister.a` | the registration of the statically linked extensions — it goes in **whole** |
 | `duckdb.h` | the header the engine was built with |
 | `version.txt` | the DuckDB version it was compiled from — `2.0.1` |
 | `features.txt` | the extensions that are compiled in, one per line |
@@ -59,7 +60,7 @@ duckdb-<version>-manifest.json
 
 ### `link.txt`
 
-One line per library, **in the order they are to be linked**:
+One line per library:
 
 | line | what it means |
 |---|---|
@@ -68,10 +69,23 @@ One line per library, **in the order they are to be linked**:
 | `name:whole` | the archive, members and all — the linker drops what nothing references |
 | `framework:Name` | a framework (macOS) |
 
-The order is not decoration. The registration of the statically linked
-extensions is a static initializer, and it touches DuckDB's own globals, so
-it has to run **after** them — and after the library it registers into is
-there. The package says the order; the consumer follows it.
+A package says two archives:
+
+```
+duckdb_static_extension_autoregister:whole
+duckdb_static:static
+```
+
+**The order on the link line is not the order of the file.** The registration
+of the statically linked extensions is a static initializer, and it touches
+DuckDB's own globals ⇒ ⇒ ⇒ so it has to run **after** them ⇒ ⇒ ⇒ and after
+the library it registers into is there ⇒ ⇒ ⇒ ⇒ the library first, the
+registration last.
+
+⇒ **The archives that go in whole come last on the link line**, whatever the
+file says. The `duckdbx` crate does that: it puts the ordinary libraries
+first and the whole ones after them.
+
 
 ### `features.txt`
 
@@ -81,10 +95,12 @@ runtime.
 
 ## The rules of the format
 
-1. **The library carries the registration inside it.** The registration of
-   the statically linked extensions is merged into the library archive, so
-   that the order of the two `-l` flags on the link line does not matter and
-   the registration's own references resolve inside the archive.
+1. **The registration is an archive of its own, and it goes in whole.** The
+   linker pulls a member out of an archive only when something asks for it,
+   and nothing asks for the registration of the statically linked extensions
+   (`core_functions` lives in it) ⇒ ⇒ ⇒ so it has to be forced in ⇒ ⇒ ⇒ and
+   the forced-in member's own references have to resolve ⇒ ⇒ ⇒ so it is
+   linked **after** the library it registers into.
 2. **The archive is in the format the platform's linker reads.** Apple's
    linker refuses GNU's archive format (`archive member '//' not a mach-o
    file`); GNU's refuses Apple's (`unknown cpu architecture`).
