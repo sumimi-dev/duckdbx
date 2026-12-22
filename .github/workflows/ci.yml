@@ -19,10 +19,21 @@ jobs:
   # combination that is not in the table is an error, never a fallback to the
   # host's own compiler: that is what made a macOS package on a Linux runner
   # link with gcc.
+  #
+  # **On Linux and on Windows** — these are the two hosts that build
+  # packages, and the MSVC one is the check that only means something on
+  # Windows (a Windows PATH is not a POSIX list).
   link-plan:
-    name: The link plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    name: The link plan (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -34,6 +45,42 @@ jobs:
 
       - name: Every target has a size limit
         run: ./scripts/test-size-limits.sh
+
+  # **The real data** — the corpus is a real umami snapshot (8 sites,
+  # 7,344,377 rows, the sumimi schema v20), and its manifest says how many
+  # rows every file has. The engine's numbers and the manifest's numbers
+  # have to be the same numbers.
+  #
+  # **The key is a secret** (`SUMIMI_CORPUS_KEY`) — the ciphertext is on a
+  # public release, the key is not. **Without it this job fails**: a corpus
+  # check that quietly does not happen is not a check.
+  corpus:
+    name: The real data
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: The package
+        run: |
+          set -euo pipefail
+          # **The package for this host** — the one this repository's own
+          # packager makes (the workflow that publishes it runs it).
+          gh release download duckdb-2.0.1 --repo sumimi-dev/duckdbx \
+            --pattern "*x86_64-unknown-linux-gnu.tar.xz" --dir out
+
+      - name: The corpus
+        env:
+          SUMIMI_CORPUS_KEY: ${{ secrets.SUMIMI_CORPUS_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUMIMI_CORPUS_KEY" ]; then
+            echo "the corpus key is not in this repository's secrets — the real data cannot be checked" >&2
+            exit 1
+          fi
+          ./scripts/test-corpus.sh out/duckdb-2.0.1-x86_64-unknown-linux-gnu.tar.xz x86_64-unknown-linux-gnu
 
   # **The crates** — the link instructions and the tool that takes a package.
   # The engine crate is not a default member: building it compiles DuckDB,

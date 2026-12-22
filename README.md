@@ -86,6 +86,7 @@ The repository's tests are the reason a downstream program can use this:
 | `scripts/test-size-limits.sh` | every target has a size limit, and the limits are numbers |
 | `scripts/test-fetch.sh` | the tool takes a package, checks it against the manifest, and unpacks it where it says |
 | `scripts/test-end-to-end.sh` | **a downstream program, from the package to the query**: fetch → link → run → read a Parquet file and a JSON file — and that a package with the wrong version stops the build |
+| `scripts/test-corpus.sh` | **the engine reads the real data** — the corpus (a real umami snapshot: 8 sites, 7,344,377 rows, the sumimi schema v20) accounted against its manifest |
 | the seven steps | the package is whole, it links (C and Rust), it runs, its archive is in the platform's format, and **the product that links it is small enough** |
 
 **The end-to-end test is the one that says "a downstream program really can

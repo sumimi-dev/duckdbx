@@ -112,11 +112,23 @@ became a package nobody had checked.
 | `scripts/test-size-limits.sh` | every target has a size limit |
 | `scripts/test-fetch.sh` | the tool takes a package and checks it |
 | `scripts/test-end-to-end.sh` | **a downstream program, from the package to the query** |
+| `scripts/test-corpus.sh` | **the engine reads the real data** — the corpus (8 sites, 7,344,377 rows, the sumimi schema v20) and its manifest: the engine's numbers and the manifest's numbers have to be the same numbers |
 
 **The end-to-end test is the one that matters.** Everything else tests a
 piece; that one walks the whole road a downstream program walks — fetch →
 link → run → read a Parquet file and a JSON file — and it also checks that
 **a package with the wrong version stops the build**.
+
+**The corpus test is the one that says the engine is real.** Everything else
+can be true of an engine that reads toy data. The corpus is a real umami
+snapshot — 8 sites, 7,344,377 rows, 162 MB, the sumimi schema v20 — and its
+manifest says how many rows every file has ⇒ ⇒ ⇒ so the test is an account:
+the engine's numbers and the manifest's numbers have to be the same numbers.
+
+**The corpus is a secret to fetch**: the ciphertext is on a public release
+(`sumimi-gotest`, tag `corpus-v1`), the key is in the private `testdata`
+repository and comes in as `SUMIMI_CORPUS_KEY` ⇒ ⇒ ⇒ **without it the job
+fails** ⇒ ⇒ ⇒ a corpus check that quietly does not happen is not a check.
 
 **It found a real thing the first time it ran**: a consumer that depends on
 the `duckdbx` crate and never *mentions* it gets a link error with missing
