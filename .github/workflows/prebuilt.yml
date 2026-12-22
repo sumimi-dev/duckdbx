@@ -301,12 +301,20 @@ jobs:
                   if os.path.isfile(record):
                       with open(record) as fh:
                           data = json.load(fh)
-                      checklist = {"done": data.get("done", 0), "of": data.get("of", 6)}
+                      checklist = {"done": data.get("done", 0), "of": data.get("of", 7)}
+                  # **How big the product that links this package is** — the
+                  # number the seventh step measured, and the limit it was
+                  # measured against. A consumer sees it without building
+                  # anything.
+                  product_bytes = data.get("product_bytes", 0)
+                  product_limit = data.get("product_limit", 0)
                   targets[target] = {
                       "asset": name,
                       "sha256": digest,
                       "size": os.path.getsize(path),
                       "checklist": checklist,
+                      "product_bytes": product_bytes,
+                      "product_limit": product_limit,
                   }
           print(json.dumps({
               "duckdb_version": version,

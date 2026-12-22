@@ -903,6 +903,8 @@ check_package() {
   # them: the manifest carries them, so a package that was checked halfway
   # says so.
   local step_ids=() step_status=() step_why=()
+  # **What the seventh step measured** — it goes into the record.
+  local product_bytes=0 product_limit=0
 
   # **What this machine can do** — link the target, or run it.
   local can_link="no" can_run="no"
@@ -1145,6 +1147,8 @@ check_package() {
   # written down is a to-do, and a to-do is not a gate.
   echo "--- the product's size"
   local limit limit_bytes
+  product_limit=0
+  product_bytes=0
   if ! limit="$(size_limit_for "$target")"; then
     fail "there is no size limit for $target — the table has to cover every target" "size"
   elif [[ "$probe_built" != "yes" || ! -f "$probe_artifact" ]]; then
@@ -1153,6 +1157,8 @@ check_package() {
     # **Compressed the way a release package is compressed** — xz, the same
     # level, so the number is the same kind of number.
     limit_bytes="$(xz -6 -c "$probe_artifact" | wc -c | tr -d ' ')"
+    product_bytes="$limit_bytes"
+    product_limit="$limit"
     if [[ "$limit_bytes" -gt "$limit" ]]; then
       fail "the product that links this package is $limit_bytes bytes — the limit is $limit" "size"
       echo "  the product: $limit_bytes bytes compressed (the limit is $limit)" >&2
@@ -1180,6 +1186,12 @@ check_package() {
     printf '  "machine": "%s",\n' "$(host_identity)"
     printf '  "done": %s,\n' "$done_steps"
     printf '  "of": %s,\n' "$total_steps"
+    # **How big the product that links this package is** — the number the
+    # seventh step measured, and the limit it was measured against. The
+    # manifest carries it, so a consumer can see it without building
+    # anything.
+    printf '  "product_bytes": %s,\n' "${product_bytes:-0}"
+    printf '  "product_limit": %s,\n' "${product_limit:-0}"
     printf '  "steps": [\n'
     local i
     for i in "${!step_ids[@]}"; do
