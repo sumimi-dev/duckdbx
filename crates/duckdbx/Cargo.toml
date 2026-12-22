@@ -1,0 +1,26 @@
+[package]
+name = "duckdbx"
+description = "Link the DuckDB that duckdbx compiled and published — for anybody who builds on top of DuckDB."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["duckdb", "prebuilt", "static-linking"]
+categories = ["development-tools::build-utils"]
+
+[lib]
+name = "duckdbx"
+path = "src/lib.rs"
+
+[features]
+# **The switch.** The crate says nothing at all unless this is on — the
+# instructions are about a DuckDB that is somewhere on this machine, and
+# without it there is nothing to say.
+#
+# The feature is off by default because the crate is a workspace member: it
+# is built in every configuration of this repository, including the ones that
+# do not link a prebuilt DuckDB.
+prebuilt = []
+
+[dependencies]

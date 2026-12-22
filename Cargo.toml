@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/duckdbx", "crates/duckdbx-cli", "crates/engine"]
+
+# **The engine crate is not a default member** — building it compiles DuckDB,
+# which takes minutes. The checks that do not need a package must not pay for
+# it; the packager asks for it by name.
+default-members = ["crates/duckdbx", "crates/duckdbx-cli"]
+
+[workspace.package]
+license = "Apache-2.0"
+edition = "2021"
+rust-version = "1.80"
+repository = "https://github.com/sumimi-dev/duckdbx"

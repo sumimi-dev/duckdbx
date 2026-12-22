@@ -1,0 +1,20 @@
+[package]
+name = "duckdbx-cli"
+description = "Fetch the DuckDB that duckdbx published — the engine, checked, for anybody who builds on top of DuckDB."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "duckdbx"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+sha2 = "0.10"
+tar = "0.4"
+ureq = "3"
+xz2 = "0.1"
