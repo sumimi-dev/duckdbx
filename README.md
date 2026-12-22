@@ -82,12 +82,14 @@ on Windows), or an extension that loads will crash the process.
 ## What a package holds
 
 ```
-libduckdb_static.a      the engine (duckdb_static.lib on Windows)
-duckdb.h                the header
-version.txt             the DuckDB version it was compiled from
-features.txt            the extensions that are compiled in
-link.txt                what a program has to link, and in what order
-link-search.txt         the directories inside the package to look in
+libduckdb_static.a                        the engine (duckdb_static.lib on Windows)
+libduckdb_static_extension_autoregister.a the registration of the statically
+                                          linked extensions — it goes in whole
+duckdb.h                                  the header
+version.txt                               the DuckDB version it was compiled from
+features.txt                              the extensions that are compiled in
+link.txt                                  what a program has to link
+link-search.txt                           the directories inside the package to look in
 ```
 
 The whole contract is in [docs/package-format.md](docs/package-format.md).

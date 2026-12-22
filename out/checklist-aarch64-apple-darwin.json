@@ -1,0 +1,14 @@
+{
+  "target": "aarch64-apple-darwin",
+  "machine": "macos-aarch64",
+  "done": 6,
+  "of": 6,
+  "steps": [
+    {"step": "files", "status": "pass"},
+    {"step": "c-link", "status": "pass"},
+    {"step": "c-run", "status": "pass"},
+    {"step": "rust-link", "status": "pass"},
+    {"step": "rust-run", "status": "pass"},
+    {"step": "archive", "status": "pass"}
+  ]
+}
