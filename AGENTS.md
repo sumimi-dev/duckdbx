@@ -60,6 +60,22 @@ made of it would weigh.
 never be written down as a step that passed — that is how a green Apple job
 became a package nobody had checked.
 
+## The link order
+
+The package holds two archives: the engine, and the registration of the
+statically linked extensions (nothing references it, so it goes in whole).
+**The registration needs the engine** ⇒ ⇒ ⇒ and archives are
+order-sensitive ⇒ ⇒ ⇒ so the engine has to be on the link line first.
+
+⇒ **The `duckdbx` crate depends on the bindings.** With the two crates as
+siblings, cargo decides the order by its own rules and it is not the same
+order every time — the link failed on five of six CI targets and worked on
+the sixth ⇒ ⇒ ⇒. As a dependency, the order is the dependency's order ⇒
+⇒ ⇒ and the engine is always first ⇒ ⇒ ⇒.
+
+⇒ **It fixes the version as well**: the bindings are pinned to one DuckDB
+version, so cargo cannot resolve to a different one than the package has.
+
 ## The link plan
 
 `scripts/link-plan.tsv` says which linker a **target** needs on a **host**:

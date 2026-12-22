@@ -36,6 +36,14 @@
 //! - **The version, the extensions and the stamp**, so that a program can ask
 //!   what it actually linked.
 
+/// **The bindings** — re-exported, so that a program can use DuckDB through
+/// this crate alone.
+///
+/// **The version is fixed here**: the bindings are for one DuckDB version,
+/// and the package has to be that version ⇒ ⇒ ⇒ so a program that depends
+/// on this crate cannot end up with a package and bindings that disagree.
+pub use duckdb;
+
 /// The directory the prebuilt lives in.
 #[cfg(feature = "prebuilt")]
 pub const LIB_DIR: &str = env!("DUCKDB_LIB_DIR");

@@ -34,6 +34,19 @@ duckdb = { version = "1", default-features = false }
 duckdbx = { version = "0.1", features = ["prebuilt"] }
 ```
 
+**The `duckdbx` crate depends on the bindings**, and that is not decoration:
+the package holds two archives — the engine and the registration of the
+statically linked extensions — and the registration needs the engine ⇒ ⇒ ⇒
+archives are order-sensitive ⇒ ⇒ ⇒ so the engine has to be on the link line
+first ⇒ ⇒ ⇒. As two siblings, cargo decides the order by its own rules and
+it is not the same order every time (the link failed on five of six CI
+targets and worked on the sixth) ⇒ ⇒ ⇒. As a dependency, the order is the
+dependency's order ⇒ ⇒ ⇒ and the engine is always first ⇒ ⇒ ⇒.
+
+**It fixes the version too**: the bindings are pinned to one DuckDB version,
+and the package has to be that version ⇒ ⇒ ⇒ so cargo cannot resolve to a
+different one ⇒ ⇒ ⇒.
+
 ### 3. Build
 
 ```sh

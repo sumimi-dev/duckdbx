@@ -24,3 +24,22 @@ path = "src/lib.rs"
 prebuilt = []
 
 [dependencies]
+# **The bindings** — the crate depends on them so that the link order is
+# fixed.
+#
+# **Why it matters.** The package holds two archives: the engine, and the
+# registration of the statically linked extensions (which nothing references,
+# so it goes in whole). **The registration needs the engine** ⇒ ⇒ ⇒ and
+# archives are order-sensitive ⇒ ⇒ ⇒ so the engine has to be on the link
+# line first ⇒ ⇒ ⇒.
+#
+# With the two crates as siblings, cargo decides the order by its own
+# rules ⇒ ⇒ ⇒ and it is not the same order every time ⇒ ⇒ ⇒ (the link
+# failed on five of six CI targets, and worked on the sixth) ⇒ ⇒ ⇒. As a
+# dependency, the order is the dependency's order ⇒ ⇒ ⇒ and the engine is
+# always first ⇒ ⇒ ⇒.
+#
+# **It also fixes the version.** The bindings are pinned to one DuckDB
+# version ⇒ ⇒ ⇒ and the package has to be that version ⇒ ⇒ ⇒ so cargo
+# cannot resolve to a different one ⇒ ⇒ ⇒.
+duckdb = { version = "=1.20001.0", default-features = false }

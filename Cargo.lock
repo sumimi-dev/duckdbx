@@ -479,6 +479,9 @@ dependencies = [
 [[package]]
 name = "duckdbx"
 version = "0.1.0"
+dependencies = [
+ "duckdb",
+]
 
 [[package]]
 name = "duckdbx-cli"
