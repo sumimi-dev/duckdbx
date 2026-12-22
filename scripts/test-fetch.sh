@@ -38,7 +38,10 @@ mkdir -p "$package"
 echo "2.0.1" > "$package/version.txt"
 printf 'core_functions\nparquet\njson\n' > "$package/features.txt"
 printf 'duckdb_static_extension_autoregister:whole\nduckdb_static:static\n' > "$package/link.txt"
-: > "$package/libduckdb_static.a"
+# **The library** — bigger than the 10 MB the library that reads a response
+# allows by default: a package is 13 MB to 70 MB, and the tool has to be
+# told that.
+head -c 12000000 /dev/urandom > "$package/libduckdb_static.a"
 tar cJf "$release/duckdb-2.0.1-x86_64-unknown-linux-gnu.tar.xz" -C "$package" .
 
 digest="$(sha256_of "$release/duckdb-2.0.1-x86_64-unknown-linux-gnu.tar.xz")"

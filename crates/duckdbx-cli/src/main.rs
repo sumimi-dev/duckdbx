@@ -232,6 +232,11 @@ fn libduckdb_sys_version(lock: &str) -> Option<String> {
     None
 }
 
+/// **How large a response may be.** The packages are 13 MB to 70 MB, and the
+/// library that reads a response refuses anything over 10 MB unless it is
+/// told otherwise — so the tool that takes a package has to say it.
+const MAX_BODY_SIZE: u64 = 512 * 1024 * 1024;
+
 /// **The bytes of a URL.**
 fn get(url: &str) -> Result<Vec<u8>> {
     let config = ureq::Agent::config_builder()
@@ -247,6 +252,8 @@ fn get(url: &str) -> Result<Vec<u8>> {
     }
     response
         .body_mut()
+        .with_config()
+        .limit(MAX_BODY_SIZE)
         .read_to_vec()
         .with_context(|| format!("cannot read {url}"))
 }
