@@ -174,14 +174,23 @@ else
 fi
 
 # **The build** — the program links the package the way a product does.
+#
+# **For the target, not for this machine** — the engine in the package is
+# for the target, and a program for another platform cannot link it (the
+# Apple archive is not one GNU's linker reads).
 if ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
-      cargo build --release --quiet >"$work/build.log" 2>&1 ); then
+      cargo build --release --quiet --target "$target" \
+      --target-dir "$work/consumer-target" >"$work/build.log" 2>&1 ); then
   ok "a program links the package"
 else
   bad "a program links the package"
   tail -20 "$work/build.log" | sed 's/^/    /'
   echo "$failures of the checks failed"
   exit 1
+fi
+binary="$work/consumer-target/$target/release/duckdbx-consumer"
+if [[ ! -f "$binary" ]]; then
+  binary="$work/consumer-target/release/duckdbx-consumer"
 fi
 
 # **The run** — and what it can do.
@@ -198,7 +207,7 @@ if [[ "$can_run" == "no" ]]; then
   echo "--   the program is not run here — this machine cannot run a $target program"
   echo "    (the link is checked; the run is done on a machine of the target)"
 else
-  out="$(cd "$consumer" && $runner ./target/release/duckdbx-consumer 2>&1 || true)"
+  out="$(cd "$consumer" && $runner "$binary" 2>&1 || true)"
   if printf '%s' "$out" | grep -q "duckdb v"; then
     ok "the program runs and the engine is real"
   else
@@ -224,7 +233,8 @@ sed -i.bak 's/^    println!("the package is .*duckdbx::version());$/    \/\/ the
 # **Its own build directory** — the package is staged under the consumer's
 # `target/`, and that must not be deleted.
 if ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
-      cargo build --release --quiet --target-dir "$work/unused-target" >"$work/unused.log" 2>&1 ); then
+      cargo build --release --quiet --target "$target" \
+      --target-dir "$work/unused-target" >"$work/unused.log" 2>&1 ); then
   bad "a consumer that does not use the crate fails to link"
 else
   ok "a consumer that does not use the crate fails to link"
@@ -236,7 +246,8 @@ rm -f "$consumer/src/main.rs.bak" "$consumer/src/main.rs.bak2"
 # must stop the build, not be linked.
 echo "0.0.0" > "$staged/version.txt"
 if ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
-      cargo build --release --quiet --target-dir "$work/gate-target" >"$work/gate.log" 2>&1 ); then
+      cargo build --release --quiet --target "$target" \
+      --target-dir "$work/gate-target" >"$work/gate.log" 2>&1 ); then
   bad "a package with the wrong version stops the build"
 else
   if grep -q "the prebuilt DuckDB is" "$work/gate.log"; then
