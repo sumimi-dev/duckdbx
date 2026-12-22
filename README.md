@@ -54,15 +54,42 @@ say:
 - **The version, the extensions and a stamp** — so that a program can ask
   what it actually linked.
 
-### Two rules
+### Three rules
 
 - **`DUCKDB_LIB_DIR` has to be set before `cargo` starts.** The bindings
   crate reads it in its own build script, and a build script cannot set an
   environment variable for another crate's build script — that is a rule of
   cargo, not of this project. So the fetch comes first, the build second.
+- **The crate has to be _used_.** The link instructions travel with its rlib,
+  and **a library that is not linked carries nothing** — a program that
+  depends on `duckdbx` and never mentions it gets a link error with missing
+  symbols from the engine. One line is enough:
+
+  ```rust
+  // The version of the engine that is really linked.
+  println!("{}", duckdbx::version());
+  ```
+
+  This is not a style rule: it is how the instructions reach the binary.
 - **After `cargo update`, fetch again.** The package is the DuckDB of one
   version and the bindings are for one version. The `duckdbx` crate checks
   the two against each other and stops the build when they differ.
+
+## The tests
+
+The repository's tests are the reason a downstream program can use this:
+
+| | what it proves |
+|---|---|
+| `scripts/test-link-plan.sh` | every target has a linker on every host, and an unknown one is an error |
+| `scripts/test-msvc-path.sh` | the MSVC tools are found in a PATH — a Windows list is not a POSIX list |
+| `scripts/test-size-limits.sh` | every target has a size limit, and the limits are numbers |
+| `scripts/test-fetch.sh` | the tool takes a package, checks it against the manifest, and unpacks it where it says |
+| `scripts/test-end-to-end.sh` | **a downstream program, from the package to the query**: fetch → link → run → read a Parquet file and a JSON file — and that a package with the wrong version stops the build |
+| the seven steps | the package is whole, it links (C and Rust), it runs, its archive is in the platform's format, and **the product that links it is small enough** |
+
+**The end-to-end test is the one that says "a downstream program really can
+use this".** It runs on every target the packages are built for.
 
 ## The targets
 

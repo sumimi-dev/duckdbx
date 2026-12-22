@@ -103,12 +103,34 @@ became a package nobody had checked.
   default member** of the workspace: building it compiles DuckDB, and the
   checks that do not need a package must not pay for it.
 
+## The tests
+
+| | what it proves |
+|---|---|
+| `scripts/test-link-plan.sh` | the link plan is complete and has no duplicate |
+| `scripts/test-msvc-path.sh` | the MSVC tools are found in a PATH |
+| `scripts/test-size-limits.sh` | every target has a size limit |
+| `scripts/test-fetch.sh` | the tool takes a package and checks it |
+| `scripts/test-end-to-end.sh` | **a downstream program, from the package to the query** |
+
+**The end-to-end test is the one that matters.** Everything else tests a
+piece; that one walks the whole road a downstream program walks — fetch →
+link → run → read a Parquet file and a JSON file — and it also checks that
+**a package with the wrong version stops the build**.
+
+**It found a real thing the first time it ran**: a consumer that depends on
+the `duckdbx` crate and never *mentions* it gets a link error with missing
+symbols from the engine. The instructions travel with the rlib, and a library
+that is not linked carries nothing. ⇒ **The README says it, and the test
+pins it.**
+
 ## Before you push
 
 - The link plan's test passes (`./scripts/test-link-plan.sh`).
 - The size limits' test passes (`./scripts/test-size-limits.sh`).
 - The MSVC tools are found in a PATH (`./scripts/test-msvc-path.sh`).
 - The tool takes a package (`./scripts/test-fetch.sh`).
+- A downstream program can use a package (`./scripts/test-end-to-end.sh <package> <target>`).
 - The crates build and their tests pass (`cargo test --workspace`).
 - The scripts parse (`bash -n scripts/*.sh`).
 - A change to the format is a change to `docs/package-format.md` in the same

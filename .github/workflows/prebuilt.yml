@@ -202,6 +202,20 @@ jobs:
           fi
           exit "$rc"
 
+      # **The end-to-end test** — a downstream program, from the package to
+      # the query: fetch → link → run → read a Parquet file and a JSON file.
+      #
+      # **It runs on every target the packages are built for** — that is the
+      # point of it: a package that only works on one machine is not a
+      # package.
+      - name: A downstream program can use this
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$(ls out/duckdb-*.tar.xz | head -1)"
+          echo "the package: $package"
+          ./scripts/test-end-to-end.sh "$package"
+
       - name: The package is the asset
         uses: actions/upload-artifact@v4
         with:
