@@ -95,7 +95,13 @@ fn fetch(args: &[String]) -> Result<()> {
     let root = repo_root(repo.unwrap_or_else(|| PathBuf::from(".")))?;
 
     let version = lock_duckdb_version(&root)?;
-    let base = format!("https://github.com/{REPO}/releases/download/duckdb-{version}");
+    // **Where the packages are.** The release is on GitHub, tagged with the
+    // DuckDB version. `DUCKDBX_RELEASE_BASE` says another place — a mirror,
+    // or a test that serves the release from the machine.
+    let base = match std::env::var("DUCKDBX_RELEASE_BASE") {
+        Ok(base) => base,
+        Err(_) => format!("https://github.com/{REPO}/releases/download/duckdb-{version}"),
+    };
 
     // **The manifest** — what the release says it holds.
     let manifest_url = format!("{base}/duckdb-{version}-manifest.json");
