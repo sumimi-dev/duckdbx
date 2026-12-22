@@ -26,6 +26,7 @@ target="${2:?usage: test-corpus.sh <package.tar.xz> <target>}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # **Whether this machine can run the target's program.**
 . "$repo/scripts/lib-runner.sh"
+. "$repo/scripts/lib-msvc-path.sh"
 
 failures=0
 ok() { echo "ok   $1"; }
@@ -103,6 +104,9 @@ JSON
 python3 -m http.server 8733 --directory "$release" >/dev/null 2>&1 &
 server=$!
 sleep 1
+
+# **MSVC's tools first** — Git Bash's own `link` would be called instead.
+msvc_first_on_path
 
 # **The tool**.
 cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {

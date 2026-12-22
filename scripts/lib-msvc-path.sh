@@ -30,3 +30,18 @@ msvc_dir_in_path() {
   done < <(printf '%s' "$path_value" | tr ':;' '\n')
   return 1
 }
+
+# **MSVC's tools first on the PATH.** Git Bash has its own `link` (the
+# coreutils one) and it comes first ⇒ ⇒ ⇒ so anything that links a Rust
+# binary with cargo calls it instead of MSVC's ⇒ ⇒ ⇒ ("extra operand")
+# ⇒ ⇒ ⇒. Putting the tools that the build used first is the way around it.
+msvc_first_on_path() {
+  local msvc
+  msvc="$(msvc_dir_in_path "$PATH")" || return 0
+  [[ -n "$msvc" ]] || return 0
+  case ":$PATH:" in
+    *":$msvc:"*) return 0 ;;
+  esac
+  PATH="$msvc:$PATH"
+  export PATH
+}

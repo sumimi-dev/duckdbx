@@ -22,6 +22,7 @@ package="${1:?usage: test-end-to-end.sh <package.tar.xz>}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # **Whether this machine can run the target's program.**
 . "$repo/scripts/lib-runner.sh"
+. "$repo/scripts/lib-msvc-path.sh"
 
 # **The hash of a file** — the two tools that have it.
 sha256_of() {
@@ -83,6 +84,9 @@ JSON
 python3 -m http.server 8732 --directory "$release" >/dev/null 2>&1 &
 server=$!
 sleep 1
+
+# **MSVC's tools first** — Git Bash's own `link` would be called instead.
+msvc_first_on_path
 
 # **The tool** — it has to be built.
 cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {

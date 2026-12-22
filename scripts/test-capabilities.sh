@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# **The capabilities** — the test.
+#
+# The size of a package says nothing about whether the engine in it works.
+# **This is the test that says**: a program links the package, runs the
+# engine's surface — the types, the functions, the joins, the windows, the
+# CTEs, the transactions, the indexes, the macros, the files, the extensions
+# that are inside the library, and the errors — and every answer has to be
+# the answer the engine gave when the answers were written.
+#
+#   scripts/test-capabilities.sh <package.tar.xz> <target>
+#
+# **The answers were written by the engine itself** — the one built from
+# source, in the same DuckDB version (`scripts/capability-probe` with the
+# `bundled` feature). A package that is broken, or is not the DuckDB it
+# claims to be, answers something else and says so here.
+set -euo pipefail
+
+package="${1:?usage: test-capabilities.sh <package.tar.xz> <target>}"
+target="${2:?usage: test-capabilities.sh <package.tar.xz> <target>}"
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$repo/scripts/lib-runner.sh"
+. "$repo/scripts/lib-msvc-path.sh"
+
+work="$(mktemp -d)"
+server=""
+cleanup() {
+  [[ -n "$server" ]] && kill "$server" 2>/dev/null || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+# **MSVC's tools first** — Git Bash's own `link` would be called instead.
+msvc_first_on_path
+
+# **The release, served from this machine** — the tool takes the package from
+# the same place a consumer takes it from.
+release="$work/release"
+mkdir -p "$release"
+cp "$package" "$release/"
+name="$(basename "$package")"
+version="$(echo "$name" | sed -E 's/^duckdb-([0-9]+\.[0-9]+\.[0-9]+)-.*\.tar\.xz$/\1/')"
+if [[ "$version" = "$name" ]]; then
+  echo "the package name does not say the version: $name"
+  exit 1
+fi
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -c1-64
+  else
+    shasum -a 256 "$1" | cut -c1-64
+  fi
+}
+digest="$(sha256_of "$release/$name")"
+cat > "$release/duckdb-$version-manifest.json" <<JSON
+{
+  "duckdb_version": "$version",
+  "tag": "duckdb-$version",
+  "targets": {
+    "$target": {
+      "asset": "$name",
+      "sha256": "$digest",
+      "size": 1,
+      "checklist": { "done": 7, "of": 7 }
+    }
+  }
+}
+JSON
+python3 -m http.server 8734 --directory "$release" >/dev/null 2>&1 &
+server=$!
+sleep 1
+
+# **The tool that takes a package**.
+cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {
+  echo "FAIL the tool does not build"
+  exit 1
+}
+cli="$repo/target/debug/duckdbx"
+
+# **A consumer** — the probe links the package the way a product does.
+consumer="$work/consumer"
+mkdir -p "$consumer/src"
+cat > "$consumer/Cargo.toml" <<TOML
+[package]
+name = "duckdbx-capability-consumer"
+version = "0.0.0"
+edition = "2021"
+
+[dependencies]
+duckdb = { version = "=1.20001.0", default-features = false }
+duckdbx = { path = "$repo/crates/duckdbx", features = ["prebuilt"] }
+
+[workspace]
+TOML
+cat > "$consumer/src/main.rs" <<'RUST'
+//! The capability probe, linked against the package.
+fn main() {
+    // **The crate has to be used** — the link instructions travel with its
+    // rlib, and a library that is not linked carries nothing.
+    println!("the package is {}", duckdbx::version());
+}
+RUST
+cat > "$consumer/Cargo.lock" <<'LOCK'
+version = 3
+
+[[package]]
+name = "libduckdb-sys"
+version = "1.20001.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+LOCK
+
+# **The fetch** — the tool takes the package.
+export DUCKDBX_RELEASE_BASE="http://127.0.0.1:8734"
+staged="$(cd "$consumer" && "$cli" fetch --target "$target" 2>"$work/fetch.log" | tail -1 || true)"
+if [[ ! -f "$staged/version.txt" ]]; then
+  echo "FAIL the tool takes the package (said: $(cat "$work/fetch.log"))"
+  exit 1
+fi
+echo "ok   the tool takes the package"
+
+# **The probe** — built against the package, so that the engine it asks is
+# the engine in the package.
+echo "building the probe against the package"
+if ! ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
+      cargo build --release --quiet --target-dir "$work/probe-target" \
+      --manifest-path "$repo/scripts/capability-probe/Cargo.toml" \
+      --features prebuilt >"$work/build.log" 2>&1 ); then
+  echo "FAIL the probe does not build against the package"
+  tail -20 "$work/build.log" | sed 's/^/    /'
+  exit 1
+fi
+probe="$work/probe-target/release/capability-probe"
+echo "ok   the probe links the package"
+
+# **The capabilities** — the run.
+can_run="no"
+runner=""
+if runner_for "$target"; then
+  can_run="yes"
+fi
+if [[ "$can_run" == "no" ]]; then
+  echo "--   the capabilities are not run here — this machine cannot run a $target program"
+  echo "    (they are run on a machine of the target)"
+  exit 0
+fi
+
+# **The runner may be empty** — on the machine's own target the program
+# runs as it is.
+if $runner "$probe" --check "$repo/tests/capabilities.txt"; then
+  echo "ok   the engine answered every capability as it should"
+else
+  echo "FAIL the engine did not answer every capability as it should"
+  exit 1
+fi

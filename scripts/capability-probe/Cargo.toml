@@ -1,0 +1,23 @@
+[package]
+name = "duckdbx-capability-probe"
+description = "Runs the engine's capability list against an engine — the packaged one, or one built here."
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "capability-probe"
+path = "src/main.rs"
+
+[dependencies]
+# **The engine** — one or the other:
+# - `bundled` compiles it here (that is how the answers were written);
+# - `prebuilt` links the package that duckdbx published.
+duckdb = { version = "=1.20001.0", default-features = false }
+duckdbx = { path = "../../crates/duckdbx", features = ["prebuilt"], optional = true }
+
+[features]
+bundled = ["duckdb/bundled", "duckdb/parquet", "duckdb/json"]
+prebuilt = ["duckdbx"]
+
+[workspace]

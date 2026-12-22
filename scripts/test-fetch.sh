@@ -8,6 +8,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$repo/scripts/lib-msvc-path.sh"
 cli="$repo/target/debug/duckdbx"
 
 failures=0
@@ -78,6 +79,9 @@ python3 -m http.server 8731 --directory "$release" >/dev/null 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true; rm -rf "$work"' EXIT
 sleep 1
+
+# **MSVC's tools first** — Git Bash's own `link` would be called instead.
+msvc_first_on_path
 
 # **The tool** — it has to be built.
 cargo build --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" --quiet || {
