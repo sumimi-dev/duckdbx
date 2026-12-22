@@ -216,6 +216,32 @@ jobs:
           echo "the package: $package"
           ./scripts/test-end-to-end.sh "$package"
 
+      # **The capabilities** — the engine's surface, checked against the
+      # answers the engine gave when they were written. The size of a
+      # package says nothing about whether the engine in it works; this is
+      # the test that says.
+      - name: The engine answers every capability
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$(ls out/duckdb-*.tar.xz | head -1)"
+          ./scripts/test-capabilities.sh "$package" "${{ matrix.target }}"
+
+      # **The real data** — the corpus, accounted against its manifest.
+      #
+      # **On Linux and on Windows** (both architectures) — those are the
+      # machines the packages are built for that can run them. The Apple
+      # packages are checked on a Mac.
+      - name: The engine reads the real data
+        if: ${{ !startsWith(matrix.target, 'aarch64-apple') && !startsWith(matrix.target, 'x86_64-apple') }}
+        shell: bash
+        env:
+          SUMIMI_CORPUS_KEY: ${{ secrets.SUMIMI_CORPUS_KEY }}
+        run: |
+          set -euo pipefail
+          package="$(ls out/duckdb-*.tar.xz | head -1)"
+          ./scripts/test-corpus.sh "$package" "${{ matrix.target }}"
+
       - name: The package is the asset
         uses: actions/upload-artifact@v4
         with:
