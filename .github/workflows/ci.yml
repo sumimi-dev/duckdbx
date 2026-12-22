@@ -29,6 +29,9 @@ jobs:
       - name: The link plan is complete
         run: ./scripts/test-link-plan.sh
 
+      - name: The MSVC tools in a PATH are found
+        run: ./scripts/test-msvc-path.sh
+
   # **The crates** — the link instructions and the tool that takes a package.
   # The engine crate is not a default member: building it compiles DuckDB,
   # which is the other workflow's job.
