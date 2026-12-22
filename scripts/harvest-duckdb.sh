@@ -1316,11 +1316,15 @@ setup_cross() {
 }
 
 build_library() {
+  # **The engine crate** — it is the one that depends on the `duckdb` crate,
+  # so building it is what compiles the amalgamation. It is not a default
+  # member of the workspace (that would make every check pay for DuckDB), so
+  # it is asked for by name.
   if [[ "$cross" == "1" ]]; then
     setup_cross
-    env $cross_env cargo zigbuild --release --lib --target "$target"
+    env $cross_env cargo zigbuild --release --lib -p duckdbx-engine --target "$target"
   else
-    cargo build --release --lib
+    cargo build --release --lib -p duckdbx-engine
   fi
 }
 

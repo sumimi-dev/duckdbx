@@ -22,7 +22,9 @@ on:
     branches: [main]
     # **The scripts too** — the packaging is the script, and a change in it
     # changes what the packages are.
-    paths: ['Cargo.lock', 'scripts/**']
+    # **The engine crate too** — it says which DuckDB the package is, and
+    # which extensions go into it.
+    paths: ['Cargo.lock', 'Cargo.toml', 'crates/engine/**', 'scripts/**']
   workflow_dispatch:
     inputs:
       targets:
@@ -295,7 +297,7 @@ jobs:
           print(json.dumps({
               "duckdb_version": version,
               "tag": tag,
-              "dudb_commit": commit,
+              "commit": commit,
               "targets": targets,
           }, indent=2, sort_keys=True))
           PY

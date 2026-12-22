@@ -1,0 +1,27 @@
+[package]
+name = "duckdbx-engine"
+description = "The build of the DuckDB that duckdbx packages — it exists so that the amalgamation is compiled with the flags a program needs."
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "duckdbx_engine"
+path = "src/lib.rs"
+
+[dependencies]
+# **The DuckDB that is packaged.** The version is pinned, because the package
+# says which DuckDB it is and the bindings have to be for that one.
+#
+# **The `bundled` feature is the amalgamation**: the `duckdb` crate compiles
+# it and leaves the archive in its build directory, which is where the
+# packager takes it from. `parquet` and `json` are the extensions that go
+# into the package.
+duckdb = { version = "=1.20001.0", default-features = false, features = [
+    "bundled",
+    "parquet",
+    "json",
+] }
