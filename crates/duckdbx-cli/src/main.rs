@@ -279,3 +279,46 @@ fn unpack(archive: &Path, dir: &Path) -> Result<()> {
         .unpack(dir)
         .context("cannot unpack the package")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lock_file_says_which_duckdb() {
+        let lock = r#"
+version = 3
+
+[[package]]
+name = "libduckdb-sys"
+version = "1.20001.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+"#;
+        assert_eq!(
+            libduckdb_sys_version(lock).as_deref(),
+            Some("1.20001.0")
+        );
+    }
+
+    #[test]
+    fn a_lock_file_without_it_says_nothing() {
+        let lock = r#"
+version = 3
+
+[[package]]
+name = "duckdb"
+version = "1.20001.0"
+"#;
+        assert_eq!(libduckdb_sys_version(lock), None);
+    }
+
+    #[test]
+    fn the_duckdb_version_is_in_the_crate_version() {
+        // **1.20001.0 is DuckDB 2.0.1** — the number after the dot is the
+        // DuckDB version written in one piece.
+        let middle: u32 = "1.20001.0".split('.').nth(1).unwrap().parse().unwrap();
+        assert_eq!(middle / 10000, 2);
+        assert_eq!((middle % 10000) / 100, 0);
+        assert_eq!(middle % 100, 1);
+    }
+}
