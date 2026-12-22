@@ -54,5 +54,8 @@ jobs:
       - name: They pass their tests
         run: cargo test --workspace --locked
 
+      - name: The tool takes a package
+        run: ./scripts/test-fetch.sh
+
       - name: The scripts are readable
         run: bash -n scripts/harvest-duckdb.sh scripts/test-link-plan.sh scripts/macos-cross-build.sh
