@@ -155,7 +155,9 @@ edition = "2021"
 
 [dependencies]
 duckdb = { version = "=1.20001.0", default-features = false }
-duckdbx = { path = "$crate_path", features = ["prebuilt"] }
+# **A literal string** — the path on Windows is "D:\a\...", and in a
+# basic string the backslash starts an escape.
+duckdbx = { path = '$crate_path', features = ["prebuilt"] }
 
 [workspace]
 TOML
@@ -230,7 +232,9 @@ edition = "2021"
 
 [dependencies]
 duckdb = { version = "=1.20001.0", default-features = false }
-duckdbx = { path = "$crate_path", features = ["prebuilt"] }
+# **A literal string** — the path on Windows is "D:\a\...", and in a
+# basic string the backslash starts an escape.
+duckdbx = { path = '$crate_path', features = ["prebuilt"] }
 serde_json = "1"
 
 [workspace]

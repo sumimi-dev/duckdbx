@@ -137,7 +137,9 @@ edition = "2021"
 # **Without `bundled`** — that feature is what compiles the amalgamation.
 duckdb = { version = "=1.20001.0", default-features = false }
 # **The link instructions.**
-duckdbx = { path = "$crate_path", features = ["prebuilt"] }
+# **A literal string** — the path on Windows is "D:\a\...", and in a
+# basic string the backslash starts an escape.
+duckdbx = { path = '$crate_path', features = ["prebuilt"] }
 
 [workspace]
 TOML
