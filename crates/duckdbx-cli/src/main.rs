@@ -68,9 +68,18 @@ fn print_help() {
 fn fetch(args: &[String]) -> Result<()> {
     let mut target: Option<String> = None;
     let mut repo: Option<PathBuf> = None;
+    let mut prerelease = false;
     let mut index = 0;
     while index < args.len() {
         match args[index].as_str() {
+            "--prerelease" => {
+                // **The channel of the prereleases** — the builds that the
+                // main branch made, one per green run. A downstream that
+                // links a prerelease is linked to **what the upstream is
+                // now**, not to what it published last time.
+                prerelease = true;
+                index += 1;
+            }
             "--target" => {
                 target = Some(
                     args.get(index + 1)
@@ -100,6 +109,13 @@ fn fetch(args: &[String]) -> Result<()> {
     // or a test that serves the release from the machine.
     let base = match std::env::var("DUCKDBX_RELEASE_BASE") {
         Ok(base) => base,
+        Err(_) if prerelease => {
+            // **The prerelease channel** — the newest build the main branch
+            // made. A downstream that links this one is linked to what the
+            // upstream is **now**.
+            let tag = latest_prerelease()?;
+            format!("https://github.com/{REPO}/releases/download/{tag}")
+        }
         Err(_) => format!("https://github.com/{REPO}/releases/download/duckdb-{version}"),
     };
 
@@ -176,6 +192,27 @@ fn fetch(args: &[String]) -> Result<()> {
     eprintln!("the prebuilt DuckDB {version} for {target} is in {}", dir.display());
     println!("{}", dir.display());
     Ok(())
+}
+
+/// **The newest prerelease** — the build the main branch made, one per green
+/// run. Its tag carries the commit, so a downstream can say exactly which
+/// upstream it links.
+fn latest_prerelease() -> Result<String> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=30");
+    let text = get(&url).context("the releases of the upstream cannot be read")?;
+    let releases: serde_json::Value =
+        serde_json::from_slice(&text).context("the releases are not JSON")?;
+    let list = releases
+        .as_array()
+        .context("the releases are not a list")?;
+    for release in list {
+        if release["prerelease"].as_bool() == Some(true) {
+            if let Some(tag) = release["tag_name"].as_str() {
+                return Ok(tag.to_string());
+            }
+        }
+    }
+    bail!("the upstream has no prerelease yet — nothing has been published from its main branch")
 }
 
 /// **The root of the program that is going to link the package** — the

@@ -391,3 +391,20 @@ jobs:
           done
           gh release edit "$tag" --draft=false
           echo "the release is there: $tag"
+
+          # **The prerelease** — what the main branch made, one per green
+          # run. Its tag carries the commit.
+          #
+          # **This is what a downstream links** when it wants to be linked
+          # to what the upstream is **now** and not to what it published
+          # last time ⇒ ⇒ ⇒ (a downstream that links the last release
+          # says nothing about the upstream's health ⇒ ⇒ ⇒ and a green
+          # downstream beside a red upstream is not a healthy downstream
+          # ⇒ ⇒ ⇒).
+          sha="$(git rev-parse --short HEAD)"
+          prerelease_tag="duckdb-$version-$sha"
+          echo "the prerelease: $prerelease_tag"
+          gh release create "$prerelease_tag" --prerelease \
+            --title "DuckDB $version ($sha)" \
+            --notes "The build of this commit. The release $tag holds the same packages; this one says which commit they came from." \
+            $packages "$manifest"
