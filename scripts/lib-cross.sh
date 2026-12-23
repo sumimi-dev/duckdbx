@@ -12,6 +12,11 @@
 # where our stubs are.
 #
 #   cross_setup_for <target> <repo>
+#
+# **It sets the variables in the caller's shell** — a command substitution
+# would take the exports with it, and the linker would not be told ⇒ ⇒ ⇒
+# (and then the machine's own `cc` links the package ⇒ ⇒ ⇒ and the Apple
+# archive is not one it reads ⇒ ⇒ ⇒).
 cross_setup_for() {
   local want_target="$1"
   local repo="$2"
@@ -34,5 +39,5 @@ cross_setup_for() {
 
   # **The name with a dash in it** — bash cannot export that, so `env`
   # carries it. (The `cc` crate looks those up before `CC_TARGET`.)
-  echo "CC_${dashed}=$repo/scripts/zig-macos-cc.py CXX_${dashed}=$repo/scripts/zig-macos-cxx.py"
+  CROSS_DASHED_ENV="CC_${dashed}=$repo/scripts/zig-macos-cc.py CXX_${dashed}=$repo/scripts/zig-macos-cxx.py"
 }

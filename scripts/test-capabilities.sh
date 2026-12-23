@@ -32,6 +32,16 @@ trap cleanup EXIT
 
 # **MSVC's tools first** — Git Bash's own `link` would be called instead,
 # and the linker is told where MSVC's is.
+# **A path cargo reads on this machine** — a POSIX path is not one Windows
+# can open ("C:\d\a\...").
+cargo_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  else
+    echo "$1"
+  fi
+}
+
 msvc_first_on_path
 msvc_linker_for "${target:-x86_64-pc-windows-msvc}"
 
@@ -42,7 +52,10 @@ msvc_linker_for "${target:-x86_64-pc-windows-msvc}"
 . "$repo/scripts/lib-cross.sh"
 cross_env=""
 if [ -n "${target:-}" ] && [ "$target" != "$(rustc -vV | awk '/^host:/{print $2}')" ]; then
-  cross_env="$(cross_setup_for "$target" "$repo")"
+  # **In this shell** — a command substitution would take the exports with
+  # it, and the linker would not be told.
+  cross_setup_for "$target" "$repo"
+  cross_env="$CROSS_DASHED_ENV"
 fi
 
 # **The release, served from this machine** — the tool takes the package from
@@ -83,7 +96,7 @@ server=$!
 sleep 1
 
 # **The tool that takes a package**.
-env $cross_env cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {
+env $cross_env cargo build --quiet --manifest-path "$(cargo_path "$repo/crates/duckdbx-cli/Cargo.toml")" || {
   echo "FAIL the tool does not build"
   exit 1
 }
@@ -92,6 +105,10 @@ cli="$repo/target/debug/duckdbx"
 # **A consumer** — the probe links the package the way a product does.
 consumer="$work/consumer"
 mkdir -p "$consumer/src"
+# **The crate's path** — cargo reads it in the form of the machine it runs
+# on, and a POSIX path is not one Windows can open ("C:\d\a\...").
+crate_path="$(cargo_path "$repo/crates/duckdbx")"
+
 cat > "$consumer/Cargo.toml" <<TOML
 [package]
 name = "duckdbx-capability-consumer"
@@ -100,7 +117,7 @@ edition = "2021"
 
 [dependencies]
 duckdb = { version = "=1.20001.0", default-features = false }
-duckdbx = { path = "$repo/crates/duckdbx", features = ["prebuilt"] }
+duckdbx = { path = "$crate_path", features = ["prebuilt"] }
 
 [workspace]
 TOML
@@ -138,7 +155,7 @@ echo "building the probe against the package"
 if ! ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
       env $cross_env cargo build --release --quiet --target "$target" \
       --target-dir "$work/probe-target" \
-      --manifest-path "$repo/scripts/capability-probe/Cargo.toml" \
+      --manifest-path "$(cargo_path "$repo/scripts/capability-probe/Cargo.toml")" \
       --features prebuilt >"$work/build.log" 2>&1 ); then
   echo "FAIL the probe does not build against the package"
   tail -20 "$work/build.log" | sed 's/^/    /'

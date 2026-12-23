@@ -82,6 +82,16 @@ sleep 1
 
 # **MSVC's tools first** — Git Bash's own `link` would be called instead,
 # and the linker is told where MSVC's is.
+# **A path cargo reads on this machine** — a POSIX path is not one Windows
+# can open ("C:\d\a\...").
+cargo_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  else
+    echo "$1"
+  fi
+}
+
 msvc_first_on_path
 msvc_linker_for "${target:-x86_64-pc-windows-msvc}"
 
@@ -92,11 +102,14 @@ msvc_linker_for "${target:-x86_64-pc-windows-msvc}"
 . "$repo/scripts/lib-cross.sh"
 cross_env=""
 if [ -n "${target:-}" ] && [ "$target" != "$(rustc -vV | awk '/^host:/{print $2}')" ]; then
-  cross_env="$(cross_setup_for "$target" "$repo")"
+  # **In this shell** — a command substitution would take the exports with
+  # it, and the linker would not be told.
+  cross_setup_for "$target" "$repo"
+  cross_env="$CROSS_DASHED_ENV"
 fi
 
 # **The tool** — it has to be built.
-env $cross_env cargo build --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" --quiet || {
+env $cross_env cargo build --manifest-path "$(cargo_path "$repo/crates/duckdbx-cli/Cargo.toml")" --quiet || {
   echo "FAIL the tool does not build"
   exit 1
 }
