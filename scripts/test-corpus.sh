@@ -264,6 +264,17 @@ if [[ "$can_run" == "no" ]]; then
 elif out="$(cd "$consumer" && $runner "$work/consumer-target/$target/release/duckdbx-corpus" "$corpus_dir" 2>&1)"; then
   ok "the engine reads the real data, and the numbers are the manifest's"
   printf '%s\n' "$out" | sed 's/^/    /'
+  # **The record** — the manifest carries it.
+  rows="$(printf '%s\n' "$out" | grep -oE 'the total: [0-9]+ rows' | tail -1 | grep -oE '[0-9]+')"
+  sites="$(printf '%s\n' "$out" | grep -cE 'rows \(the manifest says')"
+  mkdir -p out
+  cat > "out/corpus-$target.json" <<JSON
+{
+  "sites": ${sites:-0},
+  "rows": ${rows:-0},
+  "failed": 0
+}
+JSON
 else
   bad "the engine reads the real data, and the numbers are the manifest's"
   printf '%s\n' "$out" | sed 's/^/    /' | tail -20

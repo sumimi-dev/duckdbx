@@ -168,9 +168,28 @@ fi
 
 # **The runner may be empty** — on the machine's own target the program
 # runs as it is.
-if $runner "$probe" --check "$repo/tests/capabilities.txt"; then
+# **The record** — the manifest carries it, so the package says what it was
+# checked with, and not only that a package exists.
+mkdir -p out
+if $runner "$probe" --check "$repo/tests/capabilities.txt" | tee "$work/capabilities.log"; then
+  total="$(grep -oE '[0-9]+ of [0-9]+ capabilities' "$work/capabilities.log" | tail -1 | cut -d' ' -f1)"
+  checked="$(grep -oE '[0-9]+ of [0-9]+ capabilities' "$work/capabilities.log" | tail -1 | cut -d' ' -f3)"
+  cat > "out/capabilities-$target.json" <<JSON
+{
+  "capabilities": ${checked:-0},
+  "of": ${total:-0},
+  "failed": 0
+}
+JSON
   echo "ok   the engine answered every capability as it should"
 else
+  cat > "out/capabilities-$target.json" <<JSON
+{
+  "capabilities": 0,
+  "of": ${total:-0},
+  "failed": 1
+}
+JSON
   echo "FAIL the engine did not answer every capability as it should"
   exit 1
 fi

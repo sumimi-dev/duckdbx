@@ -249,6 +249,10 @@ jobs:
           path: |
             out/*.tar.xz
             out/checklist-*.json
+            # **The proof** — the capabilities the engine answered, and the
+            # real data it read.
+            out/capabilities-*.json
+            out/corpus-*.json
           if-no-files-found: error
 
   publish:
@@ -334,6 +338,17 @@ jobs:
                   # anything.
                   product_bytes = data.get("product_bytes", 0)
                   product_limit = data.get("product_limit", 0)
+                  # **What the package was checked with** — the capabilities
+                  # the engine answered, and the real data it read. The
+                  # package carries its own proof, and a consumer can see it
+                  # without building anything.
+                  capabilities = {}
+                  corpus = {}
+                  for name_of, target_of in (("capabilities", capabilities), ("corpus", corpus)):
+                      record = os.path.join(root, f"{name_of}-{target}.json")
+                      if os.path.isfile(record):
+                          with open(record) as fh:
+                              target_of.update(json.load(fh))
                   targets[target] = {
                       "asset": name,
                       "sha256": digest,
@@ -341,6 +356,8 @@ jobs:
                       "checklist": checklist,
                       "product_bytes": product_bytes,
                       "product_limit": product_limit,
+                      "capabilities": capabilities,
+                      "corpus": corpus,
                   }
           print(json.dumps({
               "duckdb_version": version,
