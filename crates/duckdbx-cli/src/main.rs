@@ -280,10 +280,39 @@ fn get(url: &str) -> Result<Vec<u8>> {
         .timeout_global(Some(Duration::from_secs(300)))
         .build();
     let agent = config.new_agent();
-    let mut response = agent
-        .get(url)
-        .call()
-        .with_context(|| format!("cannot reach {url}"))?;
+    // **The token, when there is one** — GitHub's API does not answer the
+    // releases of a repository without one (a 403 or a 404 that says
+    // nothing) ⇒ ⇒ ⇒ and a consumer that only knows the public web page
+    // would see no packages at all ⇒ ⇒ ⇒.
+    let token = std::env::var("GITHUB_TOKEN").or_else(|_| std::env::var("GH_TOKEN")).ok();
+    // **The network cuts transfers** — a package is 13 MB to 70 MB, and a
+    // connection that ends in the middle says "unexpected end of file"
+    // ⇒ ⇒ ⇒. So the read is tried again ⇒ ⇒ ⇒ (and the hash check below
+    // is what says the bytes are the right ones ⇒ ⇒ ⇒).
+    let mut last_error = String::new();
+    let mut response = None;
+    for attempt in 1..=5u64 {
+        let mut request = agent.get(url);
+        if let Some(token) = &token {
+            request = request.header("Authorization", &format!("Bearer {token}"));
+        }
+        match request.call() {
+            Ok(answer) => {
+                response = Some(answer);
+                break;
+            }
+            Err(error) => {
+                last_error = error.to_string();
+                if attempt < 5 {
+                    std::thread::sleep(std::time::Duration::from_secs(attempt * 2));
+                }
+            }
+        }
+    }
+    let mut response = match response {
+        Some(response) => response,
+        None => return Err(anyhow::anyhow!("cannot reach {url}: {last_error}")),
+    };
     if !response.status().is_success() {
         bail!("{url} says {}", response.status());
     }
