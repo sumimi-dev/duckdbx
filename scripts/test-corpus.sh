@@ -239,6 +239,22 @@ serde_json = "1"
 
 [workspace]
 TOML
+cat > "$consumer/build.rs" <<'RUST'
+//! **The flag the final link needs on Windows.**
+//!
+//! MSVC folds identical code (`/OPT:ICF`) in a release link, and with the
+//! prebuilt DuckDB two functions end up at one address ⇒ ⇒ ⇒ and the engine
+//! dies in `DBTransactionManager` ⇒ ⇒ ⇒.
+//!
+//! **It has to be said here**, in the build script of the package that owns
+//! the binary ⇒ ⇒ ⇒ a dependency's link-arg never reaches the binary's
+//! link ⇒ ⇒ ⇒.
+fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        println!("cargo:rustc-link-arg=/OPT:NOICF");
+    }
+}
+RUST
 cat > "$consumer/Cargo.lock" <<'LOCK'
 version = 3
 
