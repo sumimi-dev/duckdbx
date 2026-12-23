@@ -57,7 +57,13 @@ if [[ -z "$corpus_dir" ]]; then
     # than the last tag (v0.3.6), and a tool without it prints its usage
     # and stops.
     go install github.com/sumimi-dev/sumimi-gotest/cmd/sumimi-gotest@main
-    export PATH="$PATH:$(go env GOPATH)/bin"
+    # **The path in this machine's form** — `go env GOPATH` is a Windows
+    # path there, and the shell cannot use one on its PATH.
+    gopath="$(go env GOPATH)"
+    if command -v cygpath >/dev/null 2>&1; then
+      gopath="$(cygpath -u "$gopath")"
+    fi
+    export PATH="$PATH:$gopath/bin"
   fi
   sumimi-gotest corpus --out "$work/corpus"
   corpus_dir="$work/corpus/v1"
