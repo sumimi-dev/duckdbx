@@ -1441,6 +1441,7 @@ if [[ -z "$lib" ]]; then
   fi
 fi
 outdir="$(dirname "$lib")"
+echo "  the library: $lib"
 
 # **The header** — the one the build made. It travels with the package: a
 # program that links the library needs it, and the package has to be able
@@ -1452,9 +1453,13 @@ header="$(find_newest "$repo/target/duckdb-sources" -name duckdb.h)"
 if [[ -z "$header" ]]; then
   header="$(find_newest "$repo/target/$target/duckdb-sources" -name duckdb.h)"
 fi
+echo "  the header: ${header:-none}"
 if [[ -n "$header" && -f "$header" ]]; then
   cp "$header" "$pkg/duckdb.h"
   echo "  the header travels with the package"
+else
+  echo "  there is no header — a program that links the package needs one" >&2
+  exit 1
 fi
 
 # **The registration is an archive of its own** — the linker drops what

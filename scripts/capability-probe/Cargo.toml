@@ -8,6 +8,9 @@ publish = false
 [[bin]]
 name = "capability-probe"
 path = "src/main.rs"
+# **The build script** — it says the flag the final link needs on Windows
+# (see build.rs).
+build = "build.rs"
 
 [dependencies]
 # **The engine** — one or the other:
