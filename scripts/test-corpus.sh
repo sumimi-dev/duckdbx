@@ -309,7 +309,8 @@ elif out="$(cd "$consumer" && $runner "$work/consumer-target/$target/release/duc
   printf '%s\n' "$out" | sed 's/^/    /'
   # **The record** — the manifest carries it.
   rows="$(printf '%s\n' "$out" | grep -oE 'the total: [0-9]+ rows' | tail -1 | grep -oE '[0-9]+')"
-  sites="$(printf '%s\n' "$out" | grep -cE 'rows \(the manifest says')"
+  # **The sites** — one line each, and not the total.
+  sites="$(printf '%s\n' "$out" | grep -E 'rows \(the manifest says' | grep -vc 'the total')"
   mkdir -p out
   cat > "out/corpus-$target.json" <<JSON
 {
