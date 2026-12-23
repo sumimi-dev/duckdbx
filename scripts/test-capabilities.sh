@@ -30,8 +30,20 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# **MSVC's tools first** — Git Bash's own `link` would be called instead.
+# **MSVC's tools first** — Git Bash's own `link` would be called instead,
+# and the linker is told where MSVC's is.
 msvc_first_on_path
+msvc_linker_for "${target:-x86_64-pc-windows-msvc}"
+
+# **Building for another platform** — the zig wrappers, and the framework
+# stubs. A program that links an Apple package on a Linux machine needs
+# them: the package's link.txt says framework:..., and Apple's linker has to
+# find our stubs.
+. "$repo/scripts/lib-cross.sh"
+cross_env=""
+if [ -n "${target:-}" ] && [ "$target" != "$(rustc -vV | awk '/^host:/{print $2}')" ]; then
+  cross_env="$(cross_setup_for "$target" "$repo")"
+fi
 
 # **The release, served from this machine** — the tool takes the package from
 # the same place a consumer takes it from.
@@ -71,7 +83,7 @@ server=$!
 sleep 1
 
 # **The tool that takes a package**.
-cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {
+env $cross_env cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {
   echo "FAIL the tool does not build"
   exit 1
 }
@@ -124,7 +136,7 @@ echo "building the probe against the package"
 # **For the target, not for this machine** — the engine in the package is
 # for the target, and a probe for another architecture cannot link it.
 if ! ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
-      cargo build --release --quiet --target "$target" \
+      env $cross_env cargo build --release --quiet --target "$target" \
       --target-dir "$work/probe-target" \
       --manifest-path "$repo/scripts/capability-probe/Cargo.toml" \
       --features prebuilt >"$work/build.log" 2>&1 ); then

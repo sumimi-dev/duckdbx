@@ -105,11 +105,23 @@ python3 -m http.server 8733 --directory "$release" >/dev/null 2>&1 &
 server=$!
 sleep 1
 
-# **MSVC's tools first** — Git Bash's own `link` would be called instead.
+# **MSVC's tools first** — Git Bash's own `link` would be called instead,
+# and the linker is told where MSVC's is.
 msvc_first_on_path
+msvc_linker_for "${target:-x86_64-pc-windows-msvc}"
+
+# **Building for another platform** — the zig wrappers, and the framework
+# stubs. A program that links an Apple package on a Linux machine needs
+# them: the package's link.txt says framework:..., and Apple's linker has to
+# find our stubs.
+. "$repo/scripts/lib-cross.sh"
+cross_env=""
+if [ -n "${target:-}" ] && [ "$target" != "$(rustc -vV | awk '/^host:/{print $2}')" ]; then
+  cross_env="$(cross_setup_for "$target" "$repo")"
+fi
 
 # **The tool**.
-cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {
+env $cross_env cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {
   echo "FAIL the tool does not build"
   exit 1
 }
@@ -227,7 +239,8 @@ ok "the tool takes the package"
 
 # **The build** — the program links the package.
 if ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
-      cargo build --release --quiet >"$work/build.log" 2>&1 ); then
+      env $cross_env cargo build --release --quiet --target "$target" \
+      --target-dir "$work/consumer-target" >"$work/build.log" 2>&1 ); then
   ok "a program links the package"
 else
   bad "a program links the package"
@@ -248,7 +261,7 @@ fi
 if [[ "$can_run" == "no" ]]; then
   echo "--   the program is not run here — this machine cannot run a $target program"
   echo "    (the link is checked; the run is done on a machine of the target)"
-elif out="$(cd "$consumer" && $runner ./target/release/duckdbx-corpus "$corpus_dir" 2>&1)"; then
+elif out="$(cd "$consumer" && $runner "$work/consumer-target/$target/release/duckdbx-corpus" "$corpus_dir" 2>&1)"; then
   ok "the engine reads the real data, and the numbers are the manifest's"
   printf '%s\n' "$out" | sed 's/^/    /'
 else

@@ -85,11 +85,23 @@ python3 -m http.server 8732 --directory "$release" >/dev/null 2>&1 &
 server=$!
 sleep 1
 
-# **MSVC's tools first** — Git Bash's own `link` would be called instead.
+# **MSVC's tools first** — Git Bash's own `link` would be called instead,
+# and the linker is told where MSVC's is.
 msvc_first_on_path
+msvc_linker_for "${target:-x86_64-pc-windows-msvc}"
+
+# **Building for another platform** — the zig wrappers, and the framework
+# stubs. A program that links an Apple package on a Linux machine needs
+# them: the package's link.txt says framework:..., and Apple's linker has to
+# find our stubs.
+. "$repo/scripts/lib-cross.sh"
+cross_env=""
+if [ -n "${target:-}" ] && [ "$target" != "$(rustc -vV | awk '/^host:/{print $2}')" ]; then
+  cross_env="$(cross_setup_for "$target" "$repo")"
+fi
 
 # **The tool** — it has to be built.
-cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {
+env $cross_env cargo build --quiet --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" || {
   echo "FAIL the tool does not build"
   exit 1
 }
@@ -179,7 +191,7 @@ fi
 # for the target, and a program for another platform cannot link it (the
 # Apple archive is not one GNU's linker reads).
 if ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
-      cargo build --release --quiet --target "$target" \
+      env $cross_env cargo build --release --quiet --target "$target" \
       --target-dir "$work/consumer-target" >"$work/build.log" 2>&1 ); then
   ok "a program links the package"
 else
@@ -233,7 +245,7 @@ sed -i.bak 's/^    println!("the package is .*duckdbx::version());$/    \/\/ the
 # **Its own build directory** — the package is staged under the consumer's
 # `target/`, and that must not be deleted.
 if ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
-      cargo build --release --quiet --target "$target" \
+      env $cross_env cargo build --release --quiet --target "$target" \
       --target-dir "$work/unused-target" >"$work/unused.log" 2>&1 ); then
   bad "a consumer that does not use the crate fails to link"
 else
@@ -246,7 +258,7 @@ rm -f "$consumer/src/main.rs.bak" "$consumer/src/main.rs.bak2"
 # must stop the build, not be linked.
 echo "0.0.0" > "$staged/version.txt"
 if ( cd "$consumer" && DUCKDB_LIB_DIR="$staged" DUCKDB_STATIC=1 \
-      cargo build --release --quiet --target "$target" \
+      env $cross_env cargo build --release --quiet --target "$target" \
       --target-dir "$work/gate-target" >"$work/gate.log" 2>&1 ); then
   bad "a package with the wrong version stops the build"
 else

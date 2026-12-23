@@ -45,3 +45,16 @@ msvc_first_on_path() {
   PATH="$msvc:$PATH"
   export PATH
 }
+
+# **The linker for a target** — cargo asks for "link.exe" by name, and Git
+# Bash's own `link` (the coreutils one) comes first on the PATH ⇒ ⇒ ⇒ so
+# the linker is told where MSVC's is ⇒ ⇒ ⇒ (this is what the packager
+# does for the packages themselves).
+msvc_linker_for() {
+  local want_target="$1"
+  local msvc triple
+  msvc="$(msvc_dir_in_path "$PATH")" || return 0
+  [[ -n "$msvc" ]] || return 0
+  triple="$(echo "$want_target" | tr '[:lower:]-' '[:upper:]_')"
+  export "CARGO_TARGET_${triple}_LINKER=$msvc/link.exe"
+}

@@ -80,11 +80,23 @@ server=$!
 trap 'kill "$server" 2>/dev/null || true; rm -rf "$work"' EXIT
 sleep 1
 
-# **MSVC's tools first** — Git Bash's own `link` would be called instead.
+# **MSVC's tools first** — Git Bash's own `link` would be called instead,
+# and the linker is told where MSVC's is.
 msvc_first_on_path
+msvc_linker_for "${target:-x86_64-pc-windows-msvc}"
+
+# **Building for another platform** — the zig wrappers, and the framework
+# stubs. A program that links an Apple package on a Linux machine needs
+# them: the package's link.txt says framework:..., and Apple's linker has to
+# find our stubs.
+. "$repo/scripts/lib-cross.sh"
+cross_env=""
+if [ -n "${target:-}" ] && [ "$target" != "$(rustc -vV | awk '/^host:/{print $2}')" ]; then
+  cross_env="$(cross_setup_for "$target" "$repo")"
+fi
 
 # **The tool** — it has to be built.
-cargo build --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" --quiet || {
+env $cross_env cargo build --manifest-path "$repo/crates/duckdbx-cli/Cargo.toml" --quiet || {
   echo "FAIL the tool does not build"
   exit 1
 }
