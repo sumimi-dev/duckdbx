@@ -34,6 +34,10 @@ prebuilt = []
 # harmless in either path.
 bundled = ["duckdb/bundled"]
 parquet = ["duckdb/parquet"]
+# **The JSON extension** — in the `bundled` path this compiles it into the
+# amalgamation; in the `prebuilt` path the package already has it, and this
+# feature is not needed there.
+json = ["duckdb/json"]
 chrono = ["duckdb/chrono"]
 uuid = ["duckdb/uuid"]
 
