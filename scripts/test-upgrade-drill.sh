@@ -42,6 +42,9 @@ usage: test-upgrade-drill.sh [options]
   --phase <all|agree|circle|stops>   what to do (default: all)
   --dudb <dir>                        the dudb repository (default: a sibling)
   --sumimi <dir>                      the sumimi repository (default: a sibling)
+  --no-patch                          do not point the consumers at the layer 0 on
+                                       this machine — they use their own
+                                       dependency (the published one)
   --keep                              keep the working directory
   --no-network                        do not ask GitHub anything
 USAGE
@@ -50,6 +53,7 @@ USAGE
 phase="all"
 dudb_src=""
 sumimi_src=""
+patch="1"
 keep="0"
 network="1"
 
@@ -58,6 +62,7 @@ while [[ $# -gt 0 ]]; do
     --phase) phase="${2:?--phase needs a value}"; shift 2 ;;
     --dudb) dudb_src="${2:?--dudb needs a value}"; shift 2 ;;
     --sumimi) sumimi_src="${2:?--sumimi needs a value}"; shift 2 ;;
+    --no-patch) patch="0"; shift ;;
     --keep) keep="1"; shift ;;
     --no-network) network="0"; shift ;;
     -h | --help) usage; exit 0 ;;
@@ -82,8 +87,12 @@ cleanup() {
   if [[ "$keep" = "1" ]]; then
     echo "the working directory is kept: $work"
   else
-    rm -rf "$work"
+    # **The removal can fail** — a file that is still open on Windows
+    # ("Device or resource busy") ⇒ ⇒ ⇒ and the exit code of the drill is
+    # the answer, not the state of the temporary directory ⇒ ⇒ ⇒.
+    rm -rf "$work" 2>/dev/null || true
   fi
+  return 0
 }
 trap cleanup EXIT
 
@@ -100,6 +109,18 @@ layer0_path="$repo/crates/duckdbx"
 if command -v cygpath >/dev/null 2>&1; then
   layer0_path="$(cygpath -w "$layer0_path")"
 fi
+
+# **MSVC's tools first on the PATH** — Git Bash has its own `link` (the
+# coreutils one) and it comes first ⇒ ⇒ ⇒ so cargo calls it instead of
+# MSVC's ⇒ ⇒ ⇒ and the link fails with "link.exe returned an unexpected
+# error" ⇒ ⇒ ⇒.
+#
+# **This is the same trap the packager and the contract test have** ⇒ ⇒ ⇒
+# and the drill found it again on the Windows runner ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ a trap
+# that is only written down is a trap that comes back** ⇒ ⇒ ⇒.
+. "$repo/scripts/lib-msvc-path.sh"
+msvc_first_on_path
+msvc_linker_for "$(rustc -vV | awk '/^host:/{print $2}')"
 
 # --------------------------------------------------------------------------
 # **The version** — the one thing all three repositories have to agree on.
@@ -328,30 +349,46 @@ drill_consumer() {
   #
   # **Which patch** — the shape of the patch follows where the consumer
   # takes the layer 0 from: a git one, or crates.io.
-  local patch_for="[patch.\"https://github.com/sumimi-dev/duckdbx\"]"
-  local source
-  source="$(awk '
-    /^name = "duckdbx"$/ { getline; getline; sub(/^source = "/, ""); sub(/"$/, ""); print; exit }
-  ' "$dir/Cargo.lock" 2>/dev/null || true)"
-  if [[ "$source" != git+* ]]; then
-    patch_for="[patch.crates-io]"
-  fi
-  cat >> "$dir/Cargo.toml" <<EOF
+  #
+  # **Without the patch** — the consumer uses its own dependency ⇒ ⇒ ⇒ the
+  # published one ⇒ ⇒ ⇒ and that is the other half of the drill: the crate
+  # that people will actually depend on ⇒ ⇒ ⇒.
+  if [[ "$patch" = "1" ]]; then
+    local patch_for="[patch.\"https://github.com/sumimi-dev/duckdbx\"]"
+    local source
+    source="$(awk '
+      /^name = "duckdbx"$/ { getline; getline; sub(/^source = "/, ""); sub(/"$/, ""); print; exit }
+    ' "$dir/Cargo.lock" 2>/dev/null || true)"
+    if [[ "$source" != git+* ]]; then
+      patch_for="[patch.crates-io]"
+    fi
+    cat >> "$dir/Cargo.toml" <<EOF
 
 # **The drill** — the layer 0 on this machine.
 $patch_for
 duckdbx = { path = '$layer0_path' }
 EOF
+  fi
 
   # **The lock file has to move** — a git dependency is pinned to a commit,
   # and a patch is a change of source ⇒ ⇒ ⇒ so without this the consumer
   # links the old layer 0 and the drill proves nothing.
-  if (cd "$dir" && cargo update -p duckdbx >"$work/$name-update.log" 2>&1); then
-    ok "$name's lock file moved to the layer 0 on this machine"
+  if [[ "$patch" = "1" ]]; then
+    if (cd "$dir" && cargo update -p duckdbx >"$work/$name-update.log" 2>&1); then
+      ok "$name's lock file moved to the layer 0 on this machine"
+    else
+      bad "$name's lock file moved to the layer 0 on this machine"
+      sed -n '1,10p' "$work/$name-update.log"
+      return
+    fi
   else
-    bad "$name's lock file moved to the layer 0 on this machine"
-    sed -n '1,10p' "$work/$name-update.log"
-    return
+    if (cd "$dir" && cargo fetch >"$work/$name-update.log" 2>&1); then
+      ok "$name took its own layer 0 (the published one)"
+    else
+      bad "$name took its own layer 0 (the published one)"
+      sed -n '1,10p' "$work/$name-update.log"
+      return
+    fi
   fi
 
   # **Take the package** — from this machine, not from GitHub.
@@ -441,7 +478,7 @@ phase_circle() {
   local port
   port="$("$python_bin" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
   base="http://127.0.0.1:$port"
-  (cd "$out" && "$python_bin" -m http.server "$port" --bind 127.0.0.1 >"$work/server.log" 2>&1) &
+  (cd "$out" && exec "$python_bin" -m http.server "$port" --bind 127.0.0.1 >"$work/server.log" 2>&1) &
   server_pid=$!
   # **Give it a moment** — the first request must not arrive before it is
   # listening.
