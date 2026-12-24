@@ -190,6 +190,11 @@ phase_agree() {
       /^name = "duckdbx"$/ { getline; getline; sub(/^source = "git\+https:\/\/github.com\/sumimi-dev\/duckdbx#/,""); sub(/"$/,""); print; exit }
     ' "$dir/Cargo.lock")"
     [[ -n "$commit" ]] || continue
+    # **The commit has to be here** — a shallow clone does not have it, and
+    # GitHub lets a commit be fetched by its own name.
+    if ! git -C "$repo" cat-file -e "${commit}^{commit}" 2>/dev/null; then
+      git -C "$repo" fetch --quiet --depth 1 origin "$commit" 2>/dev/null || true
+    fi
     if git -C "$repo" cat-file -e "${commit}^{commit}" 2>/dev/null; then
       local behind
       behind="$(git -C "$repo" rev-list --count "$commit..HEAD" 2>/dev/null || echo "?")"

@@ -115,3 +115,31 @@ jobs:
 
       - name: The scripts are readable
         run: bash -n scripts/harvest-duckdb.sh scripts/test-link-plan.sh scripts/macos-cross-build.sh
+
+  # **The three repositories agree** — the DuckDB version in the layer 0
+  # that publishes it, and in the two lock files that link it.
+  #
+  # **The cheap half of the upgrade drill**: no engine is compiled here, so
+  # it is minutes, not half an hour. **The other half** — compiling the
+  # engine, serving it from the machine that compiled it, and taking it in
+  # both consumers — is `scripts/test-upgrade-drill.sh`, run by hand.
+  agree:
+    name: The three repositories agree
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: The consumers
+        run: |
+          set -euo pipefail
+          # **The history, not the blobs** — the drill counts how many
+          # commits the consumers' lock files are behind, so it needs the
+          # commits.
+          git clone --quiet --filter=blob:none https://github.com/sumimi-dev/dudb dudb
+          git clone --quiet --filter=blob:none https://github.com/sumimi-dev/sumimi sumimi
+
+      - name: The three agree
+        run: ./scripts/test-upgrade-drill.sh --phase agree --dudb dudb --sumimi sumimi
