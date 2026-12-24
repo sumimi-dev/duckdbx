@@ -48,14 +48,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      # **The engine is compiled with clang on Linux** — the same code with
-      # clang is 2.5 MB smaller after compression (measured on the runner:
-      # 19,616,260 bytes against 22,136,904). The ABI does not move: both
-      # use libstdc++. On Windows it has to be MSVC, because that is the ABI
-      # the extensions DuckDB loads at runtime are built with.
-      CC: ${{ runner.os == 'Linux' && 'clang' || 'cl.exe' }}
-      CXX: ${{ runner.os == 'Linux' && 'clang++' || 'cl.exe' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -84,6 +76,18 @@ jobs:
       # **The circle** — the engine is compiled here, served from here, and
       # taken by both consumers.
       - name: The circle
+        env:
+          # **The engine is compiled with clang on Linux** — the same code
+          # with clang is 2.5 MB smaller after compression (measured on the
+          # runner: 19,616,260 bytes against 22,136,904). The ABI does not
+          # move: both use libstdc++. On Windows it has to be MSVC, because
+          # that is the ABI the extensions DuckDB loads at runtime are built
+          # with.
+          #
+          # **On the step, not on the job** — `runner.os` is not one of the
+          # contexts a job's `env` may use.
+          CC: ${{ runner.os == 'Linux' && 'clang' || 'cl.exe' }}
+          CXX: ${{ runner.os == 'Linux' && 'clang++' || 'cl.exe' }}
         run: ./scripts/test-upgrade-drill.sh --phase circle --dudb dudb --sumimi sumimi
 
       # **The stops** — the shapes a consumer can have, the two environment
