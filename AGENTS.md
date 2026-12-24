@@ -159,6 +159,7 @@ says **stops the build** ⇒ ⇒ ⇒ — that is the check that catches a forgot
 | `scripts/test-consumer-contract.sh` | **the shapes a consumer can have** — the recommended shape links (and so does its example), the two-crate shape fails in the way the README says, the two environment variables are the ones the rules name, and a package of another DuckDB stops the build |
 | `scripts/test-upgrade-drill.sh` | **the whole circle on one machine** — the three repositories agree, the engine is compiled here and served from here, `dudb` and `sumimi` take it, link it, run it, and are measured |
 | `scripts/test-extension-load.sh` | **the package can load an extension** — the ability to open a shared library and call into it, which is in the engine and the registration turns on |
+| `scripts/test-features.sh` | **the crate's features** — what it passes through to the bindings, and that it does not pass through when it is not asked to |
 | `scripts/test-capabilities.sh` | **the engine's surface** — 159 capabilities, each with the answer the engine gave when the answers were written |
 
 **The end-to-end test is the one that matters.** Everything else tests a
@@ -222,6 +223,8 @@ bindings crate directly, and those 28 did not link (mneme#450) ⇒ ⇒ ⇒
   (`./scripts/test-consumer-contract.sh <package-dir>`).
 - The package can load an extension
   (`./scripts/test-extension-load.sh <package-dir>`).
+- The features are what the manifest says
+  (`./scripts/test-features.sh <package-dir>`).
 - The three repositories still agree, and the circle works
   (`./scripts/test-upgrade-drill.sh`) — **it compiles the engine, so it is
   slow** ⇒ ⇒ ⇒ and it is the drill that says an upgrade is whole.

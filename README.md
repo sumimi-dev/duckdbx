@@ -192,6 +192,7 @@ The repository's tests are the reason a downstream program can use this:
 | `scripts/test-consumer-contract.sh` | **the shapes a consumer can have** — the recommended shape links (and so does its example), the two-crate shape fails in the way this README says, the two environment variables are the ones the rules name, and a package that is not the DuckDB the lock file says stops the build |
 | `scripts/test-upgrade-drill.sh` | **the whole circle on one machine** — the three repositories agree, the engine is compiled here and served from here, `dudb` and `sumimi` take it, link it, run it, and are measured |
 | `scripts/test-extension-load.sh` | **the package can load an extension** — the official one is fetched and loaded from the disk, with the network taken away |
+| `scripts/test-features.sh` | **the crate's features** — `chrono` and `uuid` come through to the bindings, and the same program does not compile without them |
 | `scripts/test-capabilities.sh` | **the engine's surface** — 159 capabilities (the types, the functions, the joins, the windows, the CTEs, the transactions, the indexes, the macros, the files, the extensions, the errors), each with the answer the engine itself gave |
 | the seven steps | the package is whole, it links (C and Rust), it runs, its archive is in the platform's format, and **the product that links it is small enough** |
 

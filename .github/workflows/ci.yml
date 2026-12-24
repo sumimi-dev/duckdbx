@@ -77,15 +77,25 @@ jobs:
           gh release download duckdb-2.0.1 --repo sumimi-dev/duckdbx \
             --pattern "*x86_64-unknown-linux-gnu.tar.xz" --dir out
 
+      # **The package, unpacked** — three checks need the files, not the
+      # tarball.
+      - name: The package, unpacked
+        run: |
+          set -euo pipefail
+          mkdir -p package
+          tar -xJf out/duckdb-2.0.1-x86_64-unknown-linux-gnu.tar.xz -C package
+          ls package
+
       # **The published package can load an extension** — the ability to open
       # a shared library and call into it. It is in the engine, and the
       # registration turns it on; nothing else proves it.
       - name: The package can load an extension
-        run: |
-          set -euo pipefail
-          staged="$(mktemp -d)"
-          tar -xJf out/duckdb-2.0.1-x86_64-unknown-linux-gnu.tar.xz -C "$staged"
-          ./scripts/test-extension-load.sh "$staged"
+        run: ./scripts/test-extension-load.sh package
+
+      # **The crate's features** — what it passes through to the bindings,
+      # and that it does not pass through when it is not asked to.
+      - name: The features are what the manifest says
+        run: ./scripts/test-features.sh package
 
       - name: The corpus
         env:
