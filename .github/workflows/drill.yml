@@ -20,8 +20,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # **The drill's own files** — the drill is slow, and a change in the
+    # crate is the other workflow's business (it compiles the engine and
+    # publishes it).
     paths:
-      - 'crates/**'
       - 'scripts/test-upgrade-drill.sh'
       - 'scripts/test-consumer-contract.sh'
       - '.github/workflows/drill.yml'
