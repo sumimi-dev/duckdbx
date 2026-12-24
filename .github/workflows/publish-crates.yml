@@ -75,8 +75,13 @@ jobs:
       # **The credential** — cargo does not speak OIDC itself ⇒ ⇒ ⇒ the
       # action exchanges the runner's identity for a short-lived crates.io
       # token ⇒ ⇒ ⇒ and that token is what cargo takes ⇒ ⇒ ⇒.
+      #
+      # **Only when there is something to publish** ⇒ ⇒ ⇒ the exchange needs
+      # the repository to be set up for trusted publishing on crates.io ⇒ ⇒ ⇒
+      # and a version that is already there does not need it ⇒ ⇒ ⇒.
       - uses: rust-lang/crates-io-auth-action@v1
         id: auth
+        if: steps.published.outputs.already != 'true'
 
       - name: Publish the crate
         if: steps.published.outputs.already != 'true'
