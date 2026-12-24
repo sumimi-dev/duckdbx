@@ -835,15 +835,26 @@ int main(int argc, char **argv) {
     duckdb_destroy_result(&result);
 
     /* **The extension from a file** — the ability to open a shared library
-       and call into it. The file is in this directory (the probe is run
-       here), and it is the official one, so it is signed and it loads
-       without a setting that has to be given when the database opens.
-       **Not there means the extension repository did not answer** — then
-       this check is not done, and the probe says so. */
-    FILE *extension_file = fopen("httpfs.duckdb_extension", "rb");
-    if (extension_file) {
+       and call into it. The path is given by the caller and it is an
+       **absolute** one: a name without a slash is looked up in the
+       library paths, not in the current directory, and the loader hands
+       the name straight to dlopen.
+
+       The file is the official one, so it is signed and it loads without a
+       setting that has to be given when the database opens. **No path
+       means the extension repository did not answer** — then this check is
+       not done, and the probe says so. */
+    const char *extension_path = (argc > 2 && argv[2][0] != '\0') ? argv[2] : NULL;
+    if (extension_path) {
+        FILE *extension_file = fopen(extension_path, "rb");
+        if (!extension_file) {
+            fprintf(stderr, "the extension file is not there: %s\n", extension_path);
+            return 9;
+        }
         fclose(extension_file);
-        if (duckdb_query(con, "LOAD 'httpfs.duckdb_extension'", &result)) {
+        char statement[2048];
+        snprintf(statement, sizeof statement, "LOAD '%s'", extension_path);
+        if (duckdb_query(con, statement, &result)) {
             fprintf(stderr, "the extension load failed: %s\n", duckdb_result_error(&result));
             return 8;
         }
@@ -1093,11 +1104,14 @@ check_package() {
   # **The extension file** — fetched here, where the network is (the probes
   # run without it) ⇒ ⇒ ⇒ and only when the probes will run at all.
   local extension_ready="no"
+  local extension_file=""
   if [[ "$can_run" == "yes" ]]; then
     if fetch_extension_file "$(extension_platform "$target")"; then
       extension_ready="yes"
+      extension_file="$work/httpfs.duckdb_extension"
     else
       echo "    the extension repository did not answer — the extension check is not done"
+      extension_file=""
     fi
   fi
   local program="verify"
@@ -1106,7 +1120,8 @@ check_package() {
   fi
   if [[ "$can_run" != "yes" ]]; then
     skip "the C probe runs — this machine is not a $target machine" "c-run" "run it on a $target machine"
-  elif ( cd "$work" && $runner "$work/$program" "verify.parquet" > "$work/verify.log" 2>&1 ); then
+  elif ( cd "$work" && $runner "$work/$program" "verify.parquet" \
+      "$extension_file" > "$work/verify.log" 2>&1 ); then
     pass "the C probe writes a Parquet file and reads it back" "c-run"
   else
     fail "the C probe does not run" "c-run"

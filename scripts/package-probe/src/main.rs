@@ -107,7 +107,12 @@ fn main() -> Result<()> {
     // network is, and this program runs without one. It is the official
     // extension, so it is signed and it loads without a setting that has to
     // be given when the database opens.
-    let extension = PathBuf::from("httpfs.duckdb_extension");
+    // **The absolute path** — a name without a slash is looked up in the
+    // library paths, not in the current directory, and the loader hands the
+    // name straight to the loader of the platform.
+    let extension = std::env::current_dir()
+        .expect("the current directory is known")
+        .join("httpfs.duckdb_extension");
     if extension.is_file() {
         let statement = format!("LOAD '{}'", quoted(&extension));
         if let Err(error) = connection.execute_batch(&statement) {
