@@ -236,11 +236,11 @@ phase_agree() {
 #   <base>/duckdb-<version>-manifest.json
 #   <base>/duckdb-<version>-<target>.tar.xz
 serve_release() {
-  local out="$1" version="$2" target="$3"
-  python3 - "$out" "$version" "$target" <<'PY'
+  local out="$1" version="$2"
+  python3 - "$out" "$version" <<'PY'
 import hashlib, json, os, sys
 
-out, version, target = sys.argv[1], sys.argv[2], sys.argv[3]
+out, version = sys.argv[1], sys.argv[2]
 targets = {}
 for name in sorted(os.listdir(out)):
     if not name.endswith(".tar.xz"):
@@ -390,7 +390,7 @@ phase_circle() {
   version="$(decode_duckdb "$(pinned_duckdb_version "$repo/crates/duckdbx/Cargo.toml")")"
 
   # **The manifest** — what the release would say.
-  serve_release "$out" "$version" "$host" > "$out/duckdb-$version-manifest.json"
+  serve_release "$out" "$version" > "$out/duckdb-$version-manifest.json"
 
   # **The server** — the packages, served from this machine.
   local port
