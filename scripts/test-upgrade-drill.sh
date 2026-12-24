@@ -325,10 +325,21 @@ drill_consumer() {
   # **The layer 0 on this machine** — a patch, so that the consumer links
   # what is here and not what the lock file pinned. This is the shape of an
   # upgrade: the layer above changed, and the consumer has to say so.
+  #
+  # **Which patch** — the shape of the patch follows where the consumer
+  # takes the layer 0 from: a git one, or crates.io.
+  local patch_for="[patch.\"https://github.com/sumimi-dev/duckdbx\"]"
+  local source
+  source="$(awk '
+    /^name = "duckdbx"$/ { getline; getline; sub(/^source = "/, ""); sub(/"$/, ""); print; exit }
+  ' "$dir/Cargo.lock" 2>/dev/null || true)"
+  if [[ "$source" != git+* ]]; then
+    patch_for="[patch.crates-io]"
+  fi
   cat >> "$dir/Cargo.toml" <<EOF
 
 # **The drill** — the layer 0 on this machine.
-[patch."https://github.com/sumimi-dev/duckdbx"]
+$patch_for
 duckdbx = { path = '$layer0_path' }
 EOF
 

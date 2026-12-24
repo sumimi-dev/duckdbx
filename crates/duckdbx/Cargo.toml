@@ -8,6 +8,9 @@ license.workspace = true
 repository.workspace = true
 keywords = ["duckdb", "prebuilt", "static-linking"]
 categories = ["development-tools::build-utils"]
+# **The crate's own page on crates.io** — what it is, how to use it, and
+# what each linker says when the link fails.
+readme = "README.md"
 
 [lib]
 name = "duckdbx"
