@@ -55,6 +55,14 @@ work="$(mktemp -d)"
 cleanup() { rm -rf "$work"; }
 trap cleanup EXIT
 
+# **MSVC's tools first** — Git Bash's own `link.exe` (the coreutils one)
+# comes first on the PATH, and cargo asks for "link.exe" by name ⇒ ⇒ ⇒ so
+# without this the link is done by the wrong program and says "extra
+# operand" ⇒ ⇒ ⇒. (Same trap, same fix, as the end-to-end test.)
+. "$repo/scripts/lib-msvc-path.sh"
+msvc_first_on_path
+msvc_linker_for "$(rustc -vV | awk '/^host:/{print $2}')"
+
 # **The crate's path** — cargo reads it in the form of the machine it runs
 # on, and a POSIX path is not one Windows can open ("D:\a\...").
 crate_path="$repo/crates/duckdbx"
