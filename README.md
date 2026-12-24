@@ -158,6 +158,25 @@ reach the library of their package, not its examples and its tests**
 ⇒ ⇒ ⇒ **⇒ the first two are the two halves of one mistake: the engine was
 found, and the runtime that goes with it was not named** ⇒ ⇒ ⇒
 
+## Upgrading the DuckDB
+
+**This repository is the layer an upgrade starts in** — it compiles the engine
+and publishes it; `dudb` and `sumimi` link it.
+
+| # | what | why |
+|---|---|---|
+| 1 | **the version in two places** — `crates/duckdbx/Cargo.toml` (the crate that links) and `crates/engine/Cargo.toml` (the crate that compiles) | they have to be the same DuckDB, and the build script checks the package against the lock file's version |
+| 2 | **compile once per target and publish** — the tag is the DuckDB version (`duckdb-2.0.1`) | a release with half the targets is a release nobody can use |
+| 3 | **the consumers update their dependency** — `cargo update -p duckdbx` | a git dependency is pinned to a commit, so a new version here does not arrive there until they say so |
+| 4 | **the consumers fetch again** — `duckdbx fetch` | the package on the disk is one DuckDB version and the bindings are another, and the build stops with the message that says what to do |
+| 5 | **the six products are measured** | the limit is on the compressed product: 20 MB (Windows 25 MB) |
+
+**The drill walks all five on one machine**, without publishing anything:
+`scripts/test-upgrade-drill.sh`. It compiles the engine, packages it, serves
+it **from that machine**, takes it in `dudb` and in `sumimi`, links it, runs
+it, and measures it — and it checks the guard: a package that is not the
+DuckDB the lock file says stops the build.
+
 ## The tests
 
 The repository's tests are the reason a downstream program can use this:

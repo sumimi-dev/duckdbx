@@ -106,6 +106,33 @@ version, so cargo cannot resolve to a different one than the package has.
 - The release is a **draft until it is filled**: the upload is not atomic,
   and a half-written release is a broken one.
 
+## The upgrade
+
+**This repository is the layer the upgrade starts in** ⇒ ⇒ ⇒ it is the one
+that compiles the engine and publishes it ⇒ ⇒ ⇒ and the two consumers move
+after it ⇒ ⇒ ⇒.
+
+| # | what | why |
+|---|---|---|
+| 1 | **the DuckDB version in two places** — `crates/duckdbx/Cargo.toml` (the crate that links) and `crates/engine/Cargo.toml` (the crate that compiles) | they have to be the same ⇒ ⇒ ⇒ and the build script checks the package against the lock file's version |
+| 2 | **compile once per target and publish** — the tag is the DuckDB version (`duckdb-2.0.1`) | the consumers find the package by that tag ⇒ ⇒ ⇒ and a release with half the targets is a release nobody can use |
+| 3 | **the consumers update their dependency** — `cargo update -p duckdbx` | **a git dependency is pinned to a commit ⇒ ⇒ ⇒ so a new version here does not arrive there until they say so** |
+| 4 | **the consumers fetch again** — `duckdbx fetch` | the package on the disk is one DuckDB version and the bindings are another ⇒ ⇒ ⇒ and the build stops with the message that says what to do |
+| 5 | **the six products are measured** | the limit is on the compressed product ⇒ ⇒ ⇒ 20 MB (Windows 25 MB) ⇒ ⇒ ⇒ |
+
+**The drill walks all five on one machine** ⇒ ⇒ ⇒
+`scripts/test-upgrade-drill.sh` ⇒ ⇒ ⇒ — it compiles the engine, packages it,
+**serves it from that machine** (`DUCKDBX_RELEASE_BASE` is the door the tool
+that takes a package knocks on) ⇒ ⇒ ⇒ takes it in `dudb` and in `sumimi`
+⇒ ⇒ ⇒ links it, runs it, and measures it ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒.
+
+⇒ ⇒ ⇒ **and the guard** ⇒ ⇒ ⇒ a package that is not the DuckDB the lock file
+says **stops the build** ⇒ ⇒ ⇒ — that is the check that catches a forgotten
+`duckdbx fetch` ⇒ ⇒ ⇒.
+
+⇒ ⇒ ⇒ **the ladder** ⇒ ⇒ ⇒ this repository is green ⇒ ⇒ ⇒ `dudb` moves
+⇒ ⇒ ⇒ `sumimi` moves ⇒ ⇒ ⇒.
+
 ## The crates
 
 - `crates/duckdbx` — the link instructions. They live in a **build script**,
@@ -129,7 +156,8 @@ version, so cargo cannot resolve to a different one than the package has.
 | `scripts/test-fetch.sh` | the tool takes a package and checks it |
 | `scripts/test-end-to-end.sh` | **a downstream program, from the package to the query** |
 | `scripts/test-corpus.sh` | **the engine reads the real data** — the corpus (8 sites, 7,344,377 rows, the sumimi schema v20) and its manifest: the engine's numbers and the manifest's numbers have to be the same numbers |
-| `scripts/test-consumer-contract.sh` | **the shapes a consumer can have** — the recommended shape links (and so does its example), the two-crate shape fails in the way the README says, the two environment variables are the ones the rules name |
+| `scripts/test-consumer-contract.sh` | **the shapes a consumer can have** — the recommended shape links (and so does its example), the two-crate shape fails in the way the README says, the two environment variables are the ones the rules name, and a package of another DuckDB stops the build |
+| `scripts/test-upgrade-drill.sh` | **the whole circle on one machine** — the three repositories agree, the engine is compiled here and served from here, `dudb` and `sumimi` take it, link it, run it, and are measured |
 | `scripts/test-capabilities.sh` | **the engine's surface** — 159 capabilities, each with the answer the engine gave when the answers were written |
 
 **The end-to-end test is the one that matters.** Everything else tests a
@@ -191,6 +219,9 @@ bindings crate directly, and those 28 did not link (mneme#450) ⇒ ⇒ ⇒
 - A downstream program can use a package (`./scripts/test-end-to-end.sh <package> <target>`).
 - Every shape of a consumer behaves as documented
   (`./scripts/test-consumer-contract.sh <package-dir>`).
+- The three repositories still agree, and the circle works
+  (`./scripts/test-upgrade-drill.sh`) — **it compiles the engine, so it is
+  slow** ⇒ ⇒ ⇒ and it is the drill that says an upgrade is whole.
 - The crates build and their tests pass (`cargo test --workspace`).
 - The scripts parse (`bash -n scripts/*.sh`).
 - A change to the format is a change to `docs/package-format.md` in the same

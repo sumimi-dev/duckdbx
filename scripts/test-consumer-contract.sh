@@ -19,6 +19,13 @@
 #
 # This test pins every shape, and **what each one is supposed to do**:
 #
+#   1. the recommended shape links, runs, and its example links too
+#   2. two crates and no mention of this one fails with the C++ runtime missing
+#   3. two crates and a mention of this one links
+#   4. without `DUCKDB_STATIC` the build stops with the linker's own words
+#   5. without `DUCKDB_LIB_DIR` the build stops and names the variable
+#   6. a package that is not the DuckDB the lock file says stops the build
+#
 #   scripts/test-consumer-contract.sh [<package-dir>]
 #
 # The package directory is the one `duckdbx fetch` staged. Without it the
@@ -311,6 +318,45 @@ else
     ok "without DUCKDB_LIB_DIR the build stops and names the variable"
   else
     bad "without DUCKDB_LIB_DIR the build stops and names the variable"
+    sed -n '1,20p' "$work/last-build.log"
+  fi
+fi
+
+# --------------------------------------------------------------------------
+# **6. The package is not the DuckDB this build's lock file says** — the
+# guard that stops a stale package from being linked.
+#
+# **Why it matters.** The bindings are for one DuckDB version and the
+# package is another one ⇒ ⇒ ⇒ the program links a library whose ABI is not
+# the one the bindings were made for ⇒ ⇒ ⇒ and it crashes in a way that
+# looks like a bug in the program ⇒ ⇒ ⇒ so the build stops instead.
+#
+# **This is the check that catches a forgotten `duckdbx fetch`** — after a
+# `cargo update` the lock file says a new DuckDB and the package on the disk
+# is the old one.
+# --------------------------------------------------------------------------
+
+wrong="$work/a-package-of-another-duckdb"
+cp -R "$package_shell" "$wrong"
+# **The version it claims** — another DuckDB than the lock file says.
+printf '2.0.0\n' > "$wrong/version.txt"
+wrong_env="$wrong"
+if command -v cygpath >/dev/null 2>&1; then
+  wrong_env="$(cygpath -w "$wrong")"
+fi
+
+dir="$(consumer another-duckdb "$deps_recommended" \
+  "$(program_that_answers)" "$(example_that_answers)")"
+
+if (cd "$dir" && env DUCKDB_LIB_DIR="$wrong_env" DUCKDB_STATIC=1 \
+      cargo build --quiet --target-dir "$target_dir") \
+  >"$work/last-build.log" 2>&1; then
+  bad "a package that is not the DuckDB the lock file says stops the build"
+else
+  if grep -q "the prebuilt DuckDB is 2.0.0" "$work/last-build.log"; then
+    ok "a package that is not the DuckDB the lock file says stops the build"
+  else
+    bad "a package that is not the DuckDB the lock file says stops the build"
     sed -n '1,20p' "$work/last-build.log"
   fi
 fi
