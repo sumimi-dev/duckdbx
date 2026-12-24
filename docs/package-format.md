@@ -86,6 +86,50 @@ registration last.
 file says. The `duckdbx` crate does that: it puts the ordinary libraries
 first and the whole ones after them.
 
+### A C program
+
+**The `duckdbx` crate is the Rust way to read `link.txt`.** A C program has
+to read it itself, and one thing in it is not a plain `-l`: the registration
+has to go in **whole**, because nothing references it.
+
+| platform | the registration | the engine |
+|---|---|---|
+| macOS | `-Wl,-force_load,<pkg>/libduckdb_static_extension_autoregister.a` | `<pkg>/libduckdb_static.a` |
+| Linux | `-Wl,--whole-archive <pkg>/libduckdb_static_extension_autoregister.a -Wl,--no-whole-archive` | `<pkg>/libduckdb_static.a` |
+| Windows | `/WHOLEARCHIVE:libduckdb_static_extension_autoregister.lib` | `libduckdb_static.lib` |
+
+⇒ **Without the whole-archive part the registration is dropped** — the
+linker pulls a member out of an archive only when something asks for it,
+and nothing asks for the registration ⇒ ⇒ ⇒ and then the engine has no
+extension registered, and a program that loads one is told:
+
+```
+IO Error: Loading external extensions is not supported: this build does not
+link the loadable_extensions library
+```
+
+⇒ That message is about the **link**, not about the file: the ability is in
+the engine, and the registration is what turns it on.
+
+### The extensions the engine can load
+
+**The engine can load an extension from a file** — the ability to open a
+shared library and call into it. It is in the engine, and the registration
+above is what puts it to work.
+
+⇒ **The file's name decides which extension it is**: DuckDB looks for the
+entry point `<name>_duckdb_cpp_init`, so `httpfs.duckdb_extension` is the
+httpfs extension and `something.duckdb_extension` is not (the error says
+`did not contain the expected entrypoint function`).
+
+⇒ **An unsigned extension needs `allow_unsigned_extensions`** when the
+database is opened — a later `SET` is refused. The official extensions are
+signed, so they load without it.
+
+⇒ The package's own check loads one: the packager takes the official
+`httpfs` extension (where the network is) and both probes load it from the
+disk (where there is none).
+
 
 ### `features.txt`
 

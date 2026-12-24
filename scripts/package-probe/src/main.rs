@@ -98,6 +98,26 @@ fn main() -> Result<()> {
         println!("httpfs cannot be loaded, as it should be: {error}");
     }
 
+    // **An extension from a file** — the ability to open a shared library
+    // and call into it. Nothing above proves it: the extension that is not
+    // inside cannot be loaded either, so "it cannot be loaded" says nothing
+    // about the engine.
+    //
+    // **The file is in this directory** — the packager fetched it, where the
+    // network is, and this program runs without one. It is the official
+    // extension, so it is signed and it loads without a setting that has to
+    // be given when the database opens.
+    let extension = PathBuf::from("httpfs.duckdb_extension");
+    if extension.is_file() {
+        let statement = format!("LOAD '{}'", quoted(&extension));
+        if let Err(error) = connection.execute_batch(&statement) {
+            bail!("the extension from the file did not load: {error}");
+        }
+        println!("the extension from the file loaded");
+    } else {
+        println!("there is no extension file here — that check was not done");
+    }
+
     let _ = std::fs::remove_dir_all(&root);
     println!(
         "the package works from Rust: duckdb {running}, compiled in: {}",

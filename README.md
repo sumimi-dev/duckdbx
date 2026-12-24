@@ -235,15 +235,23 @@ link-search.txt                           the directories inside the package to 
 
 The whole contract is in [docs/package-format.md](docs/package-format.md).
 
+**The engine can load an extension from a file** — the ability to open a
+shared library and call into it. It is in the engine, and the registration
+above is what turns it on: a program that links the registration the
+ordinary way loses it, and DuckDB says the build does not link the
+loadable_extensions library. **A C program has to link it in whole**; the
+recipe is in the package format document.
+
 ## The checks
 
 Every package goes through seven steps before it is published:
 
 1. the files are all there
 2. a C probe **links**
-3. a C probe **runs**
+3. a C probe **runs** — and it loads an extension from a file
 4. a Rust probe **links**
-5. a Rust probe **runs**, with the network taken away
+5. a Rust probe **runs**, with the network taken away — and it loads the
+   same extension from the file
 6. the archive is in the format the platform's linker reads
 7. **the product that links this package is small enough**
 

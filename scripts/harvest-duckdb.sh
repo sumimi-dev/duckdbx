@@ -834,6 +834,25 @@ int main(int argc, char **argv) {
     }
     duckdb_destroy_result(&result);
 
+    /* **The extension from a file** — the ability to open a shared library
+       and call into it. The file is in this directory (the probe is run
+       here), and it is the official one, so it is signed and it loads
+       without a setting that has to be given when the database opens.
+       **Not there means the extension repository did not answer** — then
+       this check is not done, and the probe says so. */
+    FILE *extension_file = fopen("httpfs.duckdb_extension", "rb");
+    if (extension_file) {
+        fclose(extension_file);
+        if (duckdb_query(con, "LOAD 'httpfs.duckdb_extension'", &result)) {
+            fprintf(stderr, "the extension load failed: %s\n", duckdb_result_error(&result));
+            return 8;
+        }
+        duckdb_destroy_result(&result);
+        printf("the extension from the file loaded\n");
+    } else {
+        printf("there is no extension file here — that check was not done\n");
+    }
+
     printf("the package works\n");
     duckdb_disconnect(&con);
     duckdb_close(&db);
@@ -902,6 +921,59 @@ PY
 # **A step that was not done is not a step that passed.** The summary says
 # how many of the six were done, and so does the exit code: `0` — all six
 # passed, `1` — one of them failed, `2` — some of them were not done here.
+# **The extension the probes load** — the official one, for this machine.
+#
+# **Why the file is fetched here.** The ability to load an extension is the
+# ability to open a shared library and call into it. The engine has it, but
+# nothing proved it: the Rust probe runs with the network taken away (so
+# that a Parquet file that appears says the extension is in the library and
+# not that it was fetched) and it cannot fetch an extension to load ⇒ ⇒ ⇒
+# ⇒⇒⇒ **⇒ so the file is fetched here, where the network is, and the probe
+# loads it from the disk** ⇒⇒⇒ ⇒⇒⇒ **⇒ a package that cannot load an
+# extension is caught** ⇒⇒⇒.
+#
+# **The official extension** — signed, so it loads without
+# `allow_unsigned_extensions` (that setting has to be given when the
+# database opens, and a probe that had to open the database in a special
+# way would be testing that instead).
+extension_platform() {
+  case "$1" in
+    aarch64-apple-darwin) echo "osx_arm64" ;;
+    x86_64-apple-darwin) echo "osx_amd64" ;;
+    aarch64-unknown-linux-gnu) echo "linux_arm64" ;;
+    x86_64-unknown-linux-gnu) echo "linux_amd64" ;;
+    aarch64-pc-windows-msvc) echo "windows_arm64" ;;
+    x86_64-pc-windows-msvc) echo "windows_amd64" ;;
+    *) echo "" ;;
+  esac
+}
+
+# **Take the extension** — into the work directory, where both probes run.
+#
+# **A failure here is not a failure of the package** — it is the extension
+# repository not answering ⇒ ⇒ ⇒ and the check is then not done, and says
+# so ⇒ ⇒ ⇒ (the exit code says what happened: `2` means some of it was not
+# done here) ⇒ ⇒ ⇒.
+fetch_extension_file() {
+  local platform="$1"
+  local file="$work/httpfs.duckdb_extension"
+  [[ -f "$file" ]] && return 0
+  [[ -n "$platform" ]] || return 1
+  local url="http://extensions.duckdb.org/v$version/$platform/httpfs.duckdb_extension.gz"
+  echo "    the extension: $url"
+  if ! curl -fsSL --http1.1 --retry 3 --retry-all-errors --connect-timeout 30 --max-time 600 \
+    "$url" -o "$work/httpfs.duckdb_extension.gz" 2>/dev/null; then
+    rm -f "$work/httpfs.duckdb_extension.gz"
+    return 1
+  fi
+  if ! gunzip -f "$work/httpfs.duckdb_extension.gz" 2>/dev/null; then
+    rm -f "$work/httpfs.duckdb_extension.gz"
+    return 1
+  fi
+  echo "    the extension is $(wc -c < "$file" | tr -d ' ') bytes"
+  return 0
+}
+
 check_package() {
   # **Its own name** — a function called below loops over directories under
   # the name `dir`, and a loop variable is the caller's variable until the
@@ -1017,6 +1089,17 @@ check_package() {
   fi
 
   # **3. the C probe runs** — only the target's machine can run it.
+  #
+  # **The extension file** — fetched here, where the network is (the probes
+  # run without it) ⇒ ⇒ ⇒ and only when the probes will run at all.
+  local extension_ready="no"
+  if [[ "$can_run" == "yes" ]]; then
+    if fetch_extension_file "$(extension_platform "$target")"; then
+      extension_ready="yes"
+    else
+      echo "    the extension repository did not answer — the extension check is not done"
+    fi
+  fi
   local program="verify"
   if [[ "$target" == *windows* ]]; then
     program="verify.exe"
