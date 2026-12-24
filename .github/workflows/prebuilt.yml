@@ -216,6 +216,22 @@ jobs:
           echo "the package: $package"
           ./scripts/test-end-to-end.sh "$package"
 
+      # **The consumer's shapes** — the ways a downstream program can depend
+      # on this crate, and what each one is supposed to do.
+      #
+      # **Only where the package is this machine's** — a program cannot link
+      # another platform's archive.
+      - name: Every shape of a consumer behaves as documented
+        if: ${{ !startsWith(matrix.target, 'aarch64-apple') && !startsWith(matrix.target, 'x86_64-apple') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$(ls out/duckdb-*.tar.xz | head -1)"
+          staged="$RUNNER_TEMP/duckdbx-package"
+          mkdir -p "$staged"
+          tar -xJf "$package" -C "$staged"
+          ./scripts/test-consumer-contract.sh "$staged"
+
       # **The capabilities** — the engine's surface, checked against the
       # answers the engine gave when they were written. The size of a
       # package says nothing about whether the engine in it works; this is

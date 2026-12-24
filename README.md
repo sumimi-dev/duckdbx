@@ -18,6 +18,10 @@ compiled in.
 ```sh
 cargo install duckdbx-cli
 export DUCKDB_LIB_DIR="$(duckdbx fetch --target x86_64-unknown-linux-gnu)"
+# **And this one.** The bindings crate asks for a *dynamic* DuckDB unless it
+# is told to ask for the static one — and a dynamic one is not in the
+# package. Without it: `ld: library 'duckdb' not found`.
+export DUCKDB_STATIC=1
 ```
 
 The DuckDB version comes from **your** `Cargo.lock`, so the package and your
@@ -25,6 +29,24 @@ bindings cannot drift apart. The bytes that arrive are checked against the
 hash the release says they have; a package that does not match is not taken.
 
 ### 2. Say to link it
+
+```toml
+[dependencies]
+# **The recommended shape** — the crate that carries the link instructions
+# *is* the bindings, under the name your code already uses.
+duckdb = { package = "duckdbx", version = "0.1", features = ["prebuilt"] }
+```
+
+**Your code does not change**: `use duckdb::Connection;` is still the line to
+write, because this crate re-exports the bindings at its root.
+
+**Why this shape.** The link instructions travel with this crate's rlib. A
+target that mentions DuckDB through it links it — so the whole archive, the
+C++ runtime and the order all arrive with it. The features of the bindings
+are passed through: `bundled` (compile the amalgamation here instead of
+linking the published one), `parquet`, `chrono`, `uuid`.
+
+**The other shape — two crates side by side:**
 
 ```toml
 [dependencies]
@@ -53,9 +75,9 @@ different one ⇒ ⇒ ⇒.
 cargo build --release
 ```
 
-That is the whole thing. Without the `bundled` feature, the `duckdb` crate
-links the library that is already on the machine: it reads `DUCKDB_LIB_DIR`
-and says `-lduckdb_static`. The `duckdbx` crate adds what that crate cannot
+That is the whole thing. The bindings crate links the library that is already
+on the machine: it reads `DUCKDB_LIB_DIR`, it reads `DUCKDB_STATIC`, and it
+says `-lduckdb_static`. The `duckdbx` crate adds what that crate cannot
 say:
 
 - **The whole archive** — the registration of the statically linked
@@ -67,12 +89,16 @@ say:
 - **The version, the extensions and a stamp** — so that a program can ask
   what it actually linked.
 
-### Three rules
+### The rules
 
 - **`DUCKDB_LIB_DIR` has to be set before `cargo` starts.** The bindings
   crate reads it in its own build script, and a build script cannot set an
   environment variable for another crate's build script — that is a rule of
   cargo, not of this project. So the fetch comes first, the build second.
+- **`DUCKDB_STATIC=1` has to be set too.** The same crate reads it, and
+  without it that crate asks the linker for a *dynamic* DuckDB
+  (`-lduckdb`) — which is not in the package. The link fails with
+  `ld: library 'duckdb' not found`.
 - **The crate has to be _used_.** The link instructions travel with its rlib,
   and **a library that is not linked carries nothing** — a program that
   depends on `duckdbx` and never mentions it gets a link error with missing
@@ -83,10 +109,54 @@ say:
   println!("{}", duckdbx::version());
   ```
 
+  With the recommended shape (this crate *is* the bindings) that line is not
+  needed: `use duckdb::Connection;` links this crate already.
+
   This is not a style rule: it is how the instructions reach the binary.
 - **After `cargo update`, fetch again.** The package is the DuckDB of one
   version and the bindings are for one version. The `duckdbx` crate checks
   the two against each other and stops the build when they differ.
+
+## The shapes of a consumer
+
+A cargo package has more than one kind of build target, and **they do not
+get the link instructions the same way**:
+
+| target | what it is | does it link the package's library? |
+|---|---|---|
+| the library (`src/lib.rs`) | the crate other packages use | — it is the one |
+| an **example** (`examples/*.rs`) | its own crate with its own `main`; `cargo run --example <name>` | **only if the example mentions it** |
+| an **integration test** (`tests/*.rs`) | its own crate; `cargo test` | **always** — cargo links the library into it |
+
+⇒ ⇒ ⇒ **⇒ the rule, measured: a target gets the link instructions of a
+crate when it actually *uses* that crate** ⇒ ⇒ ⇒
+⇒ ⇒ ⇒ **⇒ a library that sits on the link line unused carries nothing** ⇒ ⇒ ⇒
+
+⇒ ⇒ ⇒ **⇒ so with the two-crate shape, an example that says only
+`use duckdb::…` links the bindings but not `duckdbx`** ⇒ ⇒ ⇒
+⇒ ⇒ ⇒ **⇒ and the link fails with the symbols of the C++ runtime missing**
+⇒ ⇒ ⇒
+
+⇒ ⇒ ⇒ **⇒ the recommended shape does not have this gap: the crate that
+carries the instructions *is* the bindings, so every target that uses DuckDB
+links it** ⇒ ⇒ ⇒
+
+⇒ ⇒ ⇒ **⇒ and the same is true for a build script's own instructions: they
+reach the library of their package, not its examples and its tests**
+(`cargo:rustc-link-lib` — while `cargo:rustc-link-search` and
+`cargo:rustc-link-arg` reach every target of the package) ⇒ ⇒ ⇒
+
+## When the link fails
+
+| the error | what it means | what to do |
+|---|---|---|
+| `ld: library 'duckdb' not found` | the bindings crate asked for a **dynamic** DuckDB | set `DUCKDB_STATIC=1` |
+| `Undefined symbols … "std::__1::…" ` (macOS) · `undefined symbol: operator new` (Linux, Windows) | the **C++ runtime** is not named — the target does not link `duckdbx` | use the recommended shape, or mention `duckdbx` in that target (`use duckdbx as _;`) |
+| `ld: symbol(s) not found … vtable for duckdb::…` | same thing, from the engine's own C++ side | the same |
+| `error: the two DuckDB builds are exclusive` | `bundled` and `prebuilt` are on at once | turn one of them off |
+
+⇒ ⇒ ⇒ **⇒ the first two are the two halves of one mistake: the engine was
+found, and the runtime that goes with it was not named** ⇒ ⇒ ⇒
 
 ## The tests
 
@@ -100,6 +170,7 @@ The repository's tests are the reason a downstream program can use this:
 | `scripts/test-fetch.sh` | the tool takes a package, checks it against the manifest, and unpacks it where it says |
 | `scripts/test-end-to-end.sh` | **a downstream program, from the package to the query**: fetch → link → run → read a Parquet file and a JSON file — and that a package with the wrong version stops the build |
 | `scripts/test-corpus.sh` | **the engine reads the real data** — the corpus (a real umami snapshot: 8 sites, 7,344,377 rows, the sumimi schema v20) accounted against its manifest |
+| `scripts/test-consumer-contract.sh` | **the shapes a consumer can have** — the recommended shape links (and so does its example), the two-crate shape fails in the way this README says, and the two environment variables are the ones the rules name |
 | `scripts/test-capabilities.sh` | **the engine's surface** — 159 capabilities (the types, the functions, the joins, the windows, the CTEs, the transactions, the indexes, the macros, the files, the extensions, the errors), each with the answer the engine itself gave |
 | the seven steps | the package is whole, it links (C and Rust), it runs, its archive is in the platform's format, and **the product that links it is small enough** |
 

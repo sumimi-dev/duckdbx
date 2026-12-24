@@ -23,6 +23,20 @@ path = "src/lib.rs"
 # do not link a prebuilt DuckDB.
 prebuilt = []
 
+# **The other way to get a DuckDB** — compile the amalgamation here, the way
+# the `duckdb` crate's own `bundled` feature does. A program that needs both
+# ways in one build (a product that ships the engine it compiled, and a
+# product that links the published one) can have them through this crate
+# alone, and then "using DuckDB" and "linking the engine" are the same act.
+#
+# **The features of the bindings, passed through.** `chrono` and `uuid` are
+# about the values the bindings carry, not about the engine, so they are
+# harmless in either path.
+bundled = ["duckdb/bundled"]
+parquet = ["duckdb/parquet"]
+chrono = ["duckdb/chrono"]
+uuid = ["duckdb/uuid"]
+
 [dependencies]
 # **The bindings** — the crate depends on them so that the link order is
 # fixed.

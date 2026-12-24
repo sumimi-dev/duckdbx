@@ -44,6 +44,27 @@
 /// on this crate cannot end up with a package and bindings that disagree.
 pub use duckdb;
 
+/// **The bindings, at the root of this crate** — so that a program can use
+/// DuckDB through this crate alone, under the name it already uses:
+///
+/// ```toml
+/// [dependencies]
+/// duckdb = { package = "duckdbx", version = "0.1", features = ["prebuilt"] }
+/// ```
+///
+/// ```rust
+/// use duckdb::Connection;   // the same line as before
+/// ```
+///
+/// **Why it is here.** The link instructions travel with this crate's rlib,
+/// so a program that mentions the bindings through **this** crate gets them
+/// — and a program that reaches for the bindings crate directly does not,
+/// because it never links this one. Making this crate *be* the bindings
+/// turns "using DuckDB" and "linking the engine" into one act, and then the
+/// failure that comes from the split (a link error with missing symbols
+/// from the C++ runtime) cannot happen.
+pub use duckdb::*;
+
 /// The directory the prebuilt lives in.
 #[cfg(feature = "prebuilt")]
 pub const LIB_DIR: &str = env!("DUCKDB_LIB_DIR");

@@ -129,6 +129,7 @@ version, so cargo cannot resolve to a different one than the package has.
 | `scripts/test-fetch.sh` | the tool takes a package and checks it |
 | `scripts/test-end-to-end.sh` | **a downstream program, from the package to the query** |
 | `scripts/test-corpus.sh` | **the engine reads the real data** — the corpus (8 sites, 7,344,377 rows, the sumimi schema v20) and its manifest: the engine's numbers and the manifest's numbers have to be the same numbers |
+| `scripts/test-consumer-contract.sh` | **the shapes a consumer can have** — the recommended shape links (and so does its example), the two-crate shape fails in the way the README says, the two environment variables are the ones the rules name |
 | `scripts/test-capabilities.sh` | **the engine's surface** — 159 capabilities, each with the answer the engine gave when the answers were written |
 
 **The end-to-end test is the one that matters.** Everything else tests a
@@ -164,6 +165,23 @@ symbols from the engine. The instructions travel with the rlib, and a library
 that is not linked carries nothing. ⇒ **The README says it, and the test
 pins it.**
 
+**The gap this repository still has.** The end-to-end test's consumer is one
+program that depends on this crate. Two shapes of a real consumer are not
+covered:
+
+- **the consumer depends on the bindings crate** (`duckdb` from crates.io)
+  and not on this one ⇒ ⇒ ⇒ the engine is found (the bindings crate links
+  it) and the C++ runtime is not named (only this crate names it) ⇒ ⇒ ⇒ the
+  link fails with missing `std::__1::…` symbols ⇒ ⇒ ⇒
+- **the consumer's example** — an example that uses DuckDB and not the
+  package's library does not link this crate ⇒ ⇒ ⇒ the same failure ⇒ ⇒ ⇒
+
+⇒ **the README says how to avoid both** (depend on this crate *as* the
+bindings, so that using DuckDB and linking the engine are one act) ⇒ ⇒ ⇒
+⇒ **a test that pins those two shapes does not exist yet** ⇒ ⇒ ⇒
+⇒ **it was found downstream**: `sumimi` has 85 examples, 28 of which use the
+bindings crate directly, and those 28 did not link (mneme#450) ⇒ ⇒ ⇒
+
 ## Before you push
 
 - The link plan's test passes (`./scripts/test-link-plan.sh`).
@@ -171,6 +189,8 @@ pins it.**
 - The MSVC tools are found in a PATH (`./scripts/test-msvc-path.sh`).
 - The tool takes a package (`./scripts/test-fetch.sh`).
 - A downstream program can use a package (`./scripts/test-end-to-end.sh <package> <target>`).
+- Every shape of a consumer behaves as documented
+  (`./scripts/test-consumer-contract.sh <package-dir>`).
 - The crates build and their tests pass (`cargo test --workspace`).
 - The scripts parse (`bash -n scripts/*.sh`).
 - A change to the format is a change to `docs/package-format.md` in the same
