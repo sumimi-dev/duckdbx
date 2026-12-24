@@ -160,13 +160,20 @@ phase_agree() {
 
   # **The release** — the packages for that version have to be there, all six
   # of them, or a consumer on one of the platforms has nothing to take.
+  #
+  # **A network that is not there is not a failure** ⇒ ⇒ ⇒ it is a check that
+  # could not be made ⇒ ⇒ ⇒ and it is counted as one ⇒ ⇒ ⇒ (the exit code
+  # says what happened: `2` means some of it was not done here) ⇒ ⇒ ⇒ ⇒⇒⇒
+  # **⇒ a check that cannot be made must not look like a check that failed**
+  # ⇒⇒⇒.
   if [[ "$network" = "0" ]]; then
     not_done "the release for DuckDB $version holds the six targets (no network)"
   else
-    local manifest="$work/release-manifest.json"
-    if curl -fsSL --http1.1 --retry 3 --retry-all-errors --connect-timeout 30 --max-time 120 \
-      "https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-$version/duckdb-$version-manifest.json" \
-      -o "$manifest" 2>/dev/null; then
+    local manifest="$work/release-manifest.json" status
+    status="$(curl -sSL --http1.1 --retry 3 --retry-all-errors --connect-timeout 30 --max-time 120 \
+      -w '%{http_code}' -o "$manifest" \
+      "https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-$version/duckdb-$version-manifest.json" 2>/dev/null || echo 000)"
+    if [[ "$status" = "200" ]]; then
       local count
       count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["targets"]))' "$manifest")"
       if [[ "$count" = "6" ]]; then
@@ -174,8 +181,10 @@ phase_agree() {
       else
         bad "the release for DuckDB $version holds the six targets (it holds $count)"
       fi
+    elif [[ "$status" = "404" ]]; then
+      bad "the release for DuckDB $version holds the six targets (there is no such release)"
     else
-      bad "the release for DuckDB $version holds the six targets (the release is not there)"
+      not_done "the release for DuckDB $version holds the six targets (the network said $status)"
     fi
   fi
 
@@ -185,11 +194,19 @@ phase_agree() {
   for pair in "dudb:$dudb_src" "sumimi:$sumimi_src"; do
     local name="${pair%%:*}" dir="${pair#*:}"
     [[ -f "$dir/Cargo.lock" ]] || continue
-    local commit
-    commit="$(awk '
-      /^name = "duckdbx"$/ { getline; getline; sub(/^source = "git\+https:\/\/github.com\/sumimi-dev\/duckdbx#/,""); sub(/"$/,""); print; exit }
+    local commit source
+    source="$(awk '
+      /^name = "duckdbx"$/ { getline; getline; sub(/^source = "/, ""); sub(/"$/, ""); print; exit }
     ' "$dir/Cargo.lock")"
-    [[ -n "$commit" ]] || continue
+    [[ -n "$source" ]] || continue
+    if [[ "$source" == git+* ]]; then
+      commit="${source##*#}"
+    else
+      # **From crates.io** — then the lock file says the version, and the
+      # drift is a version number rather than a commit.
+      ok "$name takes the layer 0 from crates.io ($source)"
+      continue
+    fi
     # **The commit has to be here** — a shallow clone does not have it, and
     # GitHub lets a commit be fetched by its own name.
     if ! git -C "$repo" cat-file -e "${commit}^{commit}" 2>/dev/null; then
