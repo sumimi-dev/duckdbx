@@ -64,6 +64,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - name: The package
+        env:
+          # **The token** — without it `gh` is an anonymous client, and the
+          # API's rate limit for anonymous callers is small enough that a
+          # busy hour fails this job with "HTTP 403: API rate limit
+          # exceeded" — which is not what this job is about.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           # **The package for this host** — the one this repository's own

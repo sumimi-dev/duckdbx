@@ -32,7 +32,14 @@ if [[ -z "$package_dir" ]]; then
   echo "  (the directory duckdbx fetch staged — it holds libduckdb_static.a)"
   exit 1
 fi
-if [[ ! -f "$package_dir/libduckdb_static.a" && ! -f "$package_dir/duckdb_static.lib" ]]; then
+# **The package's path in the form of the shell** — on Windows it arrives as
+# `D:\a\...` and the shell that reads it is Git Bash, which wants
+# `/d/a/...`.
+package_shell="$package_dir"
+if command -v cygpath >/dev/null 2>&1; then
+  package_shell="$(cygpath -u "$package_dir")"
+fi
+if [[ ! -f "$package_shell/libduckdb_static.a" && ! -f "$package_shell/duckdb_static.lib" ]]; then
   echo "the package is not there: $package_dir"
   exit 1
 fi
@@ -231,7 +238,9 @@ dir="$(consumer two-crates "$deps_two_crates" \
 if build_consumer "$dir" DUCKDB_STATIC=1; then
   bad "two crates without mentioning this one fails to link"
 else
-  if grep -q "std::__1::" "$work/last-build.log" || grep -q "operator new" "$work/last-build.log"; then
+  # **Each linker says it in its own words** — Apple's ld64, GNU's ld and
+  # rust-lld, and MSVC's link.exe.
+  if grep -qE "std::__1::|operator new|_Znwm|undefined reference to .std::" "$work/last-build.log"; then
     ok "two crates without mentioning this one fails with the C++ runtime missing"
   else
     bad "two crates without mentioning this one fails with the C++ runtime missing"
@@ -265,10 +274,9 @@ dir="$(consumer no-static "$deps_recommended" \
 if build_consumer "$dir" DUCKDB_STATIC=0; then
   bad "without DUCKDB_STATIC the build stops"
 else
-  # **The linker says it in its own words** — GNU's ld, Apple's ld64 and
-  # MSVC's link.exe each have their own.
-  if grep -q "library 'duckdb' not found" "$work/last-build.log" \
-    || grep -q "cannot open input file 'duckdb.lib'" "$work/last-build.log"; then
+  # **The linker says it in its own words** — Apple's ld64, GNU's ld and
+  # rust-lld, and MSVC's link.exe each have their own.
+  if grep -qE "library 'duckdb' not found|unable to find library -lduckdb|cannot find -lduckdb|cannot open input file .duckdb.lib" "$work/last-build.log"; then
     ok "without DUCKDB_STATIC the build stops with \"library 'duckdb' not found\""
   else
     bad "without DUCKDB_STATIC the build stops with \"library 'duckdb' not found\""

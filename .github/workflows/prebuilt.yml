@@ -227,8 +227,9 @@ jobs:
         run: |
           set -euo pipefail
           package="$(ls out/duckdb-*.tar.xz | head -1)"
-          staged="$RUNNER_TEMP/duckdbx-package"
-          mkdir -p "$staged"
+          # **A path the shell can use** — `RUNNER_TEMP` is a Windows path
+          # and GNU tar in Git Bash cannot open it.
+          staged="$(mktemp -d)"
           tar -xJf "$package" -C "$staged"
           ./scripts/test-consumer-contract.sh "$staged"
 
