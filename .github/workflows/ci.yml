@@ -94,7 +94,11 @@ jobs:
   crates:
     name: The crates
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # **Twenty-five minutes** — this job compiles everything from scratch (the
+    # cache is off, because the engine crate is not a default member and the
+    # cache would carry the amalgamation), and at fifteen minutes it was
+    # killed with the tests already green.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
