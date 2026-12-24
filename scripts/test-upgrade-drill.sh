@@ -415,9 +415,17 @@ EOF
   fi
 
   # **Run it** — the product, not a probe.
+  #
+  # **The name on Windows** — the executable is `dudb.exe` there, and the
+  # extension is part of the file's name ⇒ ⇒ ⇒ (and a measurement of a file
+  # that is not there is **zero bytes**, which is under every limit ⇒ ⇒ ⇒ ⇒⇒⇒
+  # **⇒ a check that measures nothing must not pass** ⇒⇒⇒).
   local binary="$dir/target/release/$name"
-  if [[ ! -x "$binary" ]]; then
-    bad "$name has a binary"
+  if [[ "$host" == *windows* ]]; then
+    binary="$binary.exe"
+  fi
+  if [[ ! -f "$binary" ]]; then
+    bad "$name has a binary ($binary)"
     return
   fi
   if (cd "$dir" && "$binary" "$@") >"$work/$name-run.log" 2>&1; then
@@ -432,6 +440,10 @@ EOF
   local limit size
   limit="$(awk -F'\t' -v want="$host" '!/^#/ && $1 == want { print $2 }' "$repo/scripts/size-limits.tsv")"
   size="$(xz -6 -c "$binary" | wc -c | tr -d ' ')"
+  if [[ "$size" = "0" ]]; then
+    bad "$name is measured (the compressed size is zero — nothing was measured)"
+    return
+  fi
   if [[ -n "$limit" && "$size" -le "$limit" ]]; then
     ok "$name is $size bytes compressed (the limit is $limit)"
   else
