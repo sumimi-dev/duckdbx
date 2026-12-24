@@ -248,7 +248,9 @@ if build_consumer "$dir" DUCKDB_STATIC=1; then
 else
   # **Each linker says it in its own words** — Apple's ld64, GNU's ld and
   # rust-lld, and MSVC's link.exe.
-  if grep -qE "std::__1::|operator new|_Znwm|undefined reference to .std::" "$work/last-build.log"; then
+  # **MSVC has its own words too** — "unresolved external symbol" with the
+  # LNK number, and the mangled name of the missing function.
+  if grep -qE "std::__1::|operator new|_Znwm|undefined reference to .std::|unresolved external symbol|LNK2019|LNK1120|\?what@" "$work/last-build.log"; then
     ok "two crates without mentioning this one fails with the C++ runtime missing"
   else
     bad "two crates without mentioning this one fails with the C++ runtime missing"
