@@ -384,7 +384,7 @@ phase_circle() {
     fi
     sleep 0.3
   done
-  trap 'kill "$server_pid" 2>/dev/null || true; cleanup' EXIT
+  trap 'kill "$server_pid" 2>/dev/null; wait "$server_pid" 2>/dev/null; cleanup' EXIT
 
   # **The tool that takes a package** — built here, not installed.
   if (cd "$repo" && cargo build --release -p duckdbx-cli >"$work/cli-build.log" 2>&1); then
