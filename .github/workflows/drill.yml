@@ -1,0 +1,92 @@
+# **The upgrade drill** — the three repositories, and the circle between them.
+#
+# The drill compiles the engine, packages it, **serves it from the machine
+# that compiled it**, and takes it in `dudb` and in `sumimi`: they link it,
+# run it, and are measured. Nothing is published, so the drill can walk an
+# upgrade on a machine that is not the one that will ship it.
+#
+# **Why it is its own workflow.** It is slow — the engine is the 91% to 95%
+# of a build (measured: 11.5 to 20.8 minutes per target on a runner) — and
+# the workflow that publishes the packages has its own work to do. Two
+# workflows, one runner each, no queue behind each other.
+#
+# **On a schedule and by hand.** Every push to the drill's own files runs it
+# too, but the point of the schedule is the thing a push cannot see: the
+# three repositories drift apart on their own, and the day a new DuckDB is
+# published is the day this has to work.
+name: The upgrade drill
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'scripts/test-upgrade-drill.sh'
+      - 'scripts/test-consumer-contract.sh'
+      - '.github/workflows/drill.yml'
+  schedule:
+    # **Not on the hour** — the runners are busiest at the hour.
+    - cron: '17 4 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    name: The drill (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # **Two hours** — the engine, then two products, then the shapes.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # **Linux and Windows** — the two hosts that build packages. The
+        # Apple ones are checked on a Mac (the macOS runners are scarce:
+        # one waited thirteen hours).
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      # **The engine is compiled with clang on Linux** — the same code with
+      # clang is 2.5 MB smaller after compression (measured on the runner:
+      # 19,616,260 bytes against 22,136,904). The ABI does not move: both
+      # use libstdc++. On Windows it has to be MSVC, because that is the ABI
+      # the extensions DuckDB loads at runtime are built with.
+      CC: ${{ runner.os == 'Linux' && 'clang' || 'cl.exe' }}
+      CXX: ${{ runner.os == 'Linux' && 'clang++' || 'cl.exe' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # **The MSVC tools for the architecture of the target** — the runner
+      # sets up the x64 tools by default.
+      - name: The MSVC tools
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: The consumers
+        run: |
+          set -euo pipefail
+          git clone --quiet https://github.com/sumimi-dev/dudb dudb
+          git clone --quiet https://github.com/sumimi-dev/sumimi sumimi
+
+      # **The three agree** — seconds, and it says what the rest is about:
+      # the DuckDB version is the same in the layer 0 that publishes it and
+      # in the two lock files that link it.
+      - name: The three agree
+        run: ./scripts/test-upgrade-drill.sh --phase agree --dudb dudb --sumimi sumimi
+
+      # **The circle** — the engine is compiled here, served from here, and
+      # taken by both consumers.
+      - name: The circle
+        run: ./scripts/test-upgrade-drill.sh --phase circle --dudb dudb --sumimi sumimi
+
+      # **The stops** — the shapes a consumer can have, the two environment
+      # variables, and the guard against a package of another DuckDB.
+      - name: The stops
+        run: ./scripts/test-upgrade-drill.sh --phase stops --dudb dudb --sumimi sumimi

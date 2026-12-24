@@ -90,6 +90,17 @@ trap cleanup EXIT
 # **The host** — the target the drill builds for.
 host="$(rustc -vV | awk '/^host:/{print $2}')"
 
+# **Python** — the drill writes the manifest with it and serves the packages
+# from it. On a Windows runner the command is `python`, not `python3`.
+python_bin="$(command -v python3 || command -v python || true)"
+
+# **The path cargo reads** — cargo reads a path in the form of the machine it
+# runs on, and a POSIX path is not one Windows can open ("D:\a\...").
+layer0_path="$repo/crates/duckdbx"
+if command -v cygpath >/dev/null 2>&1; then
+  layer0_path="$(cygpath -w "$layer0_path")"
+fi
+
 # --------------------------------------------------------------------------
 # **The version** — the one thing all three repositories have to agree on.
 #
@@ -158,6 +169,22 @@ phase_agree() {
     fi
   done
 
+  # **The check that says the three agree is itself checked** — a check that
+  # cannot fail is not a check.
+  #
+  # **A lock file that says another DuckDB** ⇒ ⇒ ⇒ the check has to say so
+  # ⇒ ⇒ ⇒ and that is the thing to prove here, with a lock file that is
+  # doctored on purpose ⇒ ⇒ ⇒.
+  if [[ -f "$dudb_src/Cargo.lock" ]]; then
+    local doctored="$work/a-lock-file-of-another-duckdb.lock"
+    sed 's/^version = "1\.20001\.0"$/version = "1.99999.0"/' "$dudb_src/Cargo.lock" > "$doctored"
+    if [[ "$(lock_duckdb_version "$doctored")" = "$layer0_pin" ]]; then
+      bad "a lock file of another DuckDB is caught"
+    else
+      ok "a lock file of another DuckDB is caught"
+    fi
+  fi
+
   # **The release** — the packages for that version have to be there, all six
   # of them, or a consumer on one of the platforms has nothing to take.
   #
@@ -175,7 +202,7 @@ phase_agree() {
       "https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-$version/duckdb-$version-manifest.json" 2>/dev/null || echo 000)"
     if [[ "$status" = "200" ]]; then
       local count
-      count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["targets"]))' "$manifest")"
+      count="$("$python_bin" -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["targets"]))' "$manifest")"
       if [[ "$count" = "6" ]]; then
         ok "the release for DuckDB $version holds the six targets"
       else
@@ -237,7 +264,7 @@ phase_agree() {
 #   <base>/duckdb-<version>-<target>.tar.xz
 serve_release() {
   local out="$1" version="$2"
-  python3 - "$out" "$version" <<'PY'
+  "$python_bin" - "$out" "$version" <<'PY'
 import hashlib, json, os, sys
 
 out, version = sys.argv[1], sys.argv[2]
@@ -302,7 +329,7 @@ drill_consumer() {
 
 # **The drill** — the layer 0 on this machine.
 [patch."https://github.com/sumimi-dev/duckdbx"]
-duckdbx = { path = "$repo/crates/duckdbx" }
+duckdbx = { path = '$layer0_path' }
 EOF
 
   # **The lock file has to move** — a git dependency is pinned to a commit,
@@ -367,6 +394,13 @@ EOF
 phase_circle() {
   head_of "the circle"
 
+  # **Python writes the manifest and serves the packages** — without it the
+  # circle cannot be walked on this machine.
+  if [[ -z "$python_bin" ]]; then
+    not_done "the circle (there is no python on this machine)"
+    return
+  fi
+
   local out="$work/release"
   mkdir -p "$out"
 
@@ -394,9 +428,9 @@ phase_circle() {
 
   # **The server** — the packages, served from this machine.
   local port
-  port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+  port="$("$python_bin" -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
   base="http://127.0.0.1:$port"
-  (cd "$out" && python3 -m http.server "$port" --bind 127.0.0.1 >"$work/server.log" 2>&1) &
+  (cd "$out" && "$python_bin" -m http.server "$port" --bind 127.0.0.1 >"$work/server.log" 2>&1) &
   server_pid=$!
   # **Give it a moment** — the first request must not arrive before it is
   # listening.
