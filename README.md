@@ -28,6 +28,11 @@ The DuckDB version comes from **your** `Cargo.lock`, so the package and your
 bindings cannot drift apart. The bytes that arrive are checked against the
 hash the release says they have; a package that does not match is not taken.
 
+**The tool takes the *release*; the *prerelease* is one flag away.**
+`duckdbx fetch --prerelease` takes the build the main branch made instead
+— which is what a downstream wants when it wants to know what the upstream
+is *now* rather than what it published last time.
+
 ### 2. Say to link it
 
 ```toml
@@ -39,6 +44,13 @@ duckdb = { package = "duckdbx", version = "0.1", features = ["prebuilt"] }
 
 **Your code does not change**: `use duckdb::Connection;` is still the line to
 write, because this crate re-exports the bindings at its root.
+
+**The crate is on crates.io** — `duckdbx 0.1.0`, published from the tag
+`crate-v0.1.0` — and the dependency above is the whole of it. A **git**
+dependency is pinned to a commit, so the lock file says a SHA and a new
+version does not arrive until somebody says so; **a version dependency says
+how far behind it is** ⇒ ⇒ ⇒ and that is the difference that matters when
+the DuckDB version moves.
 
 **Why this shape.** The link instructions travel with this crate's rlib. A
 target that mentions DuckDB through it links it — so the whole archive, the
@@ -177,6 +189,24 @@ it **from that machine**, takes it in `dudb` and in `sumimi`, links it, runs
 it, and measures it — and it checks the guard: a package that is not the
 DuckDB the lock file says stops the build.
 
+```sh
+scripts/test-upgrade-drill.sh                  # all three phases
+scripts/test-upgrade-drill.sh --phase agree    # the fast one: the three agree
+```
+
+**It runs on both runners too** (`.github/workflows/drill.yml`: `ubuntu-latest`
+and `windows-latest`, and once a day) — because a drill that only ever ran on
+one platform is a drill that has not met one platform.
+
+**Measured, 2026-12-25**: the drill on this Mac, on a Linux runner and on a
+Windows runner — and it found five things on the way (the `link.exe` that
+Git Bash puts in front of MSVC's, a size measurement that came out as zero
+bytes and passed anyway, a relative path that the build script resolved
+against its own directory, a Windows job that died copying the library with
+no message at all, and an anonymous client that GitHub's rate limit turned
+into a "the manifest is not there"). ⇒ **⇒ a test that cannot fail is not a
+test, and a drill that only runs on one platform has not met the others.**
+
 ## The tests
 
 The repository's tests are the reason a downstream program can use this:
@@ -206,6 +236,12 @@ the windows, the CTEs, the transactions, the indexes, the macros, the files
 errors — and every answer has to be the answer the engine gave when the
 answers were written (by the engine itself, built from source, in the same
 DuckDB version).
+
+**The drill is the one that says an upgrade works** — not that a package
+links, but that the whole circle does: the engine compiled here, served from
+here, taken by both consumers, linked, run, and measured. It runs on this
+machine and on both runners, because each platform has its own way of
+breaking.
 
 ## The targets
 
@@ -287,7 +323,10 @@ build an asset is from. The manifest says which is which.
 | `scripts/size-limits.tsv` | how big a product that links a package may be |
 | `scripts/test-size-limits.sh` | the size limits' own test (fast, no build) |
 | `scripts/package-probe/` | the Rust side of the check: link a package and ask it what is inside |
-| `crates/duckdbx` | the link instructions |
+| `scripts/test-upgrade-drill.sh` | the whole upgrade on one machine: the three agree, the engine is compiled here and served from here, both consumers take it, and it is measured |
+| `scripts/test-extension-load.sh` | the package can load an extension — the official one, loaded from the disk, with the network taken away |
+| `scripts/test-features.sh` | the crate's features: what it passes through to the bindings, and that it does not pass through when it is not asked to |
+| `crates/duckdbx` | the link instructions — published on crates.io as `duckdbx` |
 | `crates/duckdbx-cli` | the tool that takes a package (`duckdbx fetch`) |
 | `crates/engine` | the build of the DuckDB that is packaged — it is not a default member, because building it compiles DuckDB |
 
