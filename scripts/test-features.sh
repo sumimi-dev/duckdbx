@@ -47,6 +47,11 @@ if [[ -z "$package_dir" ]]; then
   echo "  (the directory duckdbx fetch staged — it holds libduckdb_static.a)"
   exit 1
 fi
+# **The absolute path** — the build script of the crate opens the file, and
+# it does that from its own directory ⇒ ⇒ ⇒ so a relative path is resolved
+# against the wrong place ⇒ ⇒ ⇒ (measured: "the prebuilt DuckDB is not
+# there: package/libduckdb_static.a").
+package_dir="$(cd "$package_dir" && pwd)"
 if [[ ! -f "$package_dir/libduckdb_static.a" && ! -f "$package_dir/duckdb_static.lib" ]]; then
   echo "the package is not there: $package_dir" >&2
   exit 1
