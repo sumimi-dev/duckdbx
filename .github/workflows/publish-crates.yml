@@ -46,31 +46,41 @@ jobs:
       # **The version has to match the tag** — the two are one thing.
       - name: The tag has to match the version
         run: |
-          version=$(grep -m1 '^version' crates/duckdbx/Cargo.toml | cut -d'"' -f2)
           if [ "${GITHUB_REF#refs/tags/}" = "$GITHUB_REF" ]; then
             echo "this run was not started by a tag, so there is nothing to compare"
             exit 0
           fi
           tag=${GITHUB_REF#refs/tags/crate-v}
-          if [ "$version" != "$tag" ]; then
-            echo "the tag is $tag, but the crate says $version"
-            exit 1
-          fi
+          for crate in duckdbx duckdbx-cli; do
+            version=$(grep -m1 '^version' "crates/$crate/Cargo.toml" | cut -d'"' -f2)
+            if [ "$version" != "$tag" ]; then
+              echo "the tag is $tag, but $crate says $version"
+              exit 1
+            fi
+          done
 
       # **A version that is already there is not published again** — crates.io
       # blocks the default curl user agent (403), so it brings its own.
+      #
+      # **Each crate on its own** — the library and the tool are published
+      # separately, and one of them may be there while the other is not ⇒ ⇒ ⇒
+      # so the check is per crate ⇒ ⇒ ⇒ and the credential is taken when
+      # there is anything left to publish ⇒ ⇒ ⇒.
       - name: Is this version already on crates.io?
         id: published
         run: |
-          version=$(grep -m1 '^version' crates/duckdbx/Cargo.toml | cut -d'"' -f2)
-          status=$(curl -s -o /dev/null -w "%{http_code}" -A 'duckdbx-ci (https://github.com/sumimi-dev/duckdbx)' \
-            "https://crates.io/api/v1/crates/duckdbx/$version")
-          if [ "$status" = "200" ]; then
-            echo "already=true" >> $GITHUB_OUTPUT
-            echo "duckdbx $version is already on crates.io"
-          else
-            echo "already=false" >> $GITHUB_OUTPUT
-          fi
+          tag=${GITHUB_REF#refs/tags/crate-v}
+          for crate in duckdbx duckdbx-cli; do
+            version=$(grep -m1 '^version' "crates/$crate/Cargo.toml" | cut -d'"' -f2)
+            status=$(curl -s -o /dev/null -w "%{http_code}" -A 'duckdbx-ci (https://github.com/sumimi-dev/duckdbx)' \
+              "https://crates.io/api/v1/crates/$crate/$version")
+            if [ "$status" = "200" ]; then
+              echo "${crate//-/_}=true" >> $GITHUB_OUTPUT
+              echo "$crate $version is already on crates.io"
+            else
+              echo "${crate//-/_}=false" >> $GITHUB_OUTPUT
+            fi
+          done
 
       # **The credential** — cargo does not speak OIDC itself ⇒ ⇒ ⇒ the
       # action exchanges the runner's identity for a short-lived crates.io
@@ -81,10 +91,16 @@ jobs:
       # and a version that is already there does not need it ⇒ ⇒ ⇒.
       - uses: rust-lang/crates-io-auth-action@v1
         id: auth
-        if: steps.published.outputs.already != 'true'
+        if: steps.published.outputs.duckdbx != 'true' || steps.published.outputs.duckdbx_cli != 'true'
 
-      - name: Publish the crate
-        if: steps.published.outputs.already != 'true'
+      - name: Publish the library
+        if: steps.published.outputs.duckdbx != 'true'
         run: cargo publish -p duckdbx --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+      - name: Publish the tool
+        if: steps.published.outputs.duckdbx_cli != 'true'
+        run: cargo publish -p duckdbx-cli --locked
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
