@@ -220,7 +220,7 @@ phase_agree() {
     local manifest="$work/release-manifest.json" status
     status="$(curl -sSL --http1.1 --retry 3 --retry-all-errors --connect-timeout 30 --max-time 120 \
       -w '%{http_code}' -o "$manifest" \
-      "https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-$version/duckdb-$version-manifest.json" 2>/dev/null || echo 000)"
+      "https://github.com/sumimi-dev/duckdbx/releases/download/duckdb-$version/duckdb-$version-manifest.json" 2>/dev/null)"
     if [[ "$status" = "200" ]]; then
       local count
       count="$("$python_bin" -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["targets"]))' "$manifest")"
