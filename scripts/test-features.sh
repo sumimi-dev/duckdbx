@@ -10,13 +10,18 @@
 #
 # **Two things are checked, and one of them is a failure.**
 #
-# 1. **A program that uses the feature compiles and runs.** `chrono` and
-#    `uuid` are the fast ones: the bindings carry the types, and a program
-#    that puts a `chrono::DateTime` into a table needs them.
+# 1. **The feature reaches the bindings.** `cargo tree` says which features
+#    the bindings crate was built with, and that is what "passed through"
+#    means: the feature is on the crate that carries the types.
 # 2. **The same program without the feature does not compile.** Otherwise
 #    "the feature is passed through" is a claim about the manifest, not
 #    about what the build does — and the feature that is *not* passed
 #    through is the one that breaks a consumer.
+#
+# **No linking here.** What is being checked is which features the
+# bindings are built with, and that is answered without an engine (and
+# without the platform differences of one: the archive's name and the
+# linker's words are not the same on every machine).
 #
 # **The slow ones** (`bundled`, `parquet`, `json`) compile DuckDB's
 # amalgamation — 2m24s on a 16-core Mac, 11.5 to 20.8 minutes on a runner —
@@ -130,20 +135,30 @@ fn main() {
 RUST
 }
 
-# **1. The features are passed through** — the program compiles and runs.
+# **1. The features are passed through** — the bindings are built with
+# them, and a program that uses the types compiles.
 dir="$(program with-types '"prebuilt", "chrono", "uuid"' "$(source_with_types)")"
-if cargo run --quiet --manifest-path "$dir/Cargo.toml" > "$work/with-types.log" 2>&1; then
+if cargo tree --quiet --manifest-path "$dir/Cargo.toml" -e features \
+    > "$work/tree.log" 2>&1 && grep -q 'duckdb feature "chrono"' "$work/tree.log" \
+    && grep -q 'duckdb feature "uuid"' "$work/tree.log"; then
   ok "chrono and uuid come through the crate"
-  sed 's/^/    /' "$work/with-types.log" | head -3
+  grep 'duckdb feature' "$work/tree.log" | sed 's/^/    /' | head -4
 else
   bad "chrono and uuid come through the crate"
+  sed 's/^/    /' "$work/tree.log" | tail -15
+fi
+
+if cargo check --quiet --manifest-path "$dir/Cargo.toml" > "$work/with-types.log" 2>&1; then
+  ok "a program that uses the types compiles"
+else
+  bad "a program that uses the types compiles"
   sed 's/^/    /' "$work/with-types.log" | tail -15
 fi
 
 # **2. Without the features the program does not compile** — otherwise the
 # check above proves nothing.
 dir="$(program without-types '' "$(source_needing_types)")"
-if cargo build --quiet --manifest-path "$dir/Cargo.toml" > "$work/without-types.log" 2>&1; then
+if cargo check --quiet --manifest-path "$dir/Cargo.toml" > "$work/without-types.log" 2>&1; then
   bad "without the features the same program does not compile"
 else
   ok "without the features the same program does not compile"
@@ -152,7 +167,7 @@ fi
 # **3. The slow ones** — the amalgamation, compiled here.
 if [[ "$slow" = "yes" ]]; then
   dir="$(program with-bundled '"bundled", "parquet", "json"' "$(source_with_types)")"
-  if cargo build --quiet --manifest-path "$dir/Cargo.toml" > "$work/bundled.log" 2>&1; then
+  if cargo check --quiet --manifest-path "$dir/Cargo.toml" > "$work/bundled.log" 2>&1; then
     ok "bundled, parquet and json build here"
   else
     bad "bundled, parquet and json build here"
