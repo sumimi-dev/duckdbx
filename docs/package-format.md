@@ -33,7 +33,7 @@ duckdb-<version>-manifest.json
       "asset": "duckdb-2.0.1-x86_64-unknown-linux-gnu.tar.xz",
       "sha256": "…",
       "size": 20971520,
-      "checklist": { "done": 6, "of": 6 }
+      "checklist": { "done": 7, "of": 7 }
     }
   }
 }
@@ -42,9 +42,11 @@ duckdb-<version>-manifest.json
 - **`sha256`** is the hash of the bytes that were uploaded. The consumer
   checks the bytes it took against it; a package that does not match is not
   the one that was published, whatever it says inside.
-- **`checklist`** is what the six steps said about it. `6 of 6` is a package
+- **`checklist`** is what the seven steps said about it. `7 of 7` is a package
   that was checked on a machine of the target; a smaller number means the
-  rest was done on the machine that built it.
+  rest was done on the machine that built it. The two steps that *run* the
+  engine (`c-run`, `rust-run`) are the ones a builder for another target
+  cannot do.
 
 ## What is inside
 
@@ -97,6 +99,13 @@ has to go in **whole**, because nothing references it.
 | macOS | `-Wl,-force_load,<pkg>/libduckdb_static_extension_autoregister.a` | `<pkg>/libduckdb_static.a` |
 | Linux | `-Wl,--whole-archive <pkg>/libduckdb_static_extension_autoregister.a -Wl,--no-whole-archive` | `<pkg>/libduckdb_static.a` |
 | Windows | `/WHOLEARCHIVE:libduckdb_static_extension_autoregister.lib` | `libduckdb_static.lib` |
+
+⇒ **And the C++ runtime** — the engine is C++, and the runtime is not in the
+package: `-lc++` on macOS (`-lstdc++` on Linux with GCC). A C program that
+links the two archives without it fails with undefined symbols. The runtime
+the engine was compiled against is the one the machine has — so a program
+built against this package needs a macOS whose C++ runtime has the symbols
+the engine asks for (see issue #3).
 
 ⇒ **Without the whole-archive part the registration is dropped** — the
 linker pulls a member out of an archive only when something asks for it,

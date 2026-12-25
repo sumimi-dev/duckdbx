@@ -930,7 +930,7 @@ PY
 # package with zig, a Mac links it with Apple's clang.
 #
 # **A step that was not done is not a step that passed.** The summary says
-# how many of the six were done, and so does the exit code: `0` — all six
+# how many of the seven were done, and so does the exit code: `0` — all seven
 # passed, `1` — one of them failed, `2` — some of them were not done here.
 # **The extension the probes load** — the official one, for this machine.
 #
