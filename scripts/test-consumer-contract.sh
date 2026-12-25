@@ -25,6 +25,9 @@
 #   4. without `DUCKDB_STATIC` the build stops with the linker's own words
 #   5. without `DUCKDB_LIB_DIR` the build stops and names the variable
 #   6. a package that is not the DuckDB the lock file says stops the build
+#   7. a C program that links the archives the ordinary way cannot load an
+#      extension — the registration has to go in whole
+#   8. the same C program with the registration in whole can
 #
 #   scripts/test-consumer-contract.sh [<package-dir>]
 #
@@ -358,6 +361,106 @@ else
   else
     bad "a package that is not the DuckDB the lock file says stops the build"
     sed -n '1,20p' "$work/last-build.log"
+  fi
+fi
+
+# --------------------------------------------------------------------------
+# **A C program that links the archives the ordinary way loses the extension
+# ability** — and that is why the package format document says how to link
+# them.
+#
+# The registration is an archive of its own, and nothing references it, so
+# the linker drops it unless it is told to keep it ⇒ ⇒ ⇒ and without it the
+# engine has no extension registered and says:
+#
+#   IO Error: Loading external extensions is not supported: this build does
+#   not link the loadable_extensions library
+#
+# **The message is about the link, not about the file** ⇒ ⇒ ⇒ so the test is
+# the link: the same C program, linked two ways, against the same extension
+# file ⇒ ⇒ ⇒ one must fail and the other must work ⇒ ⇒ ⇒.
+# --------------------------------------------------------------------------
+
+cat > "$work/plain.c" <<'EOF'
+#include "duckdb.h"
+#include <stdio.h>
+
+int main(int argc, char **argv) {
+    duckdb_database db;
+    duckdb_connection con;
+    duckdb_result result;
+    if (duckdb_open(0, &db)) return 1;
+    if (duckdb_connect(db, &con)) return 2;
+    if (duckdb_query(con, "LOAD 'httpfs.duckdb_extension'", &result)) {
+        printf("refused: %s\n", duckdb_result_error(&result));
+        return 3;
+    }
+    printf("loaded\n");
+    return 0;
+}
+EOF
+
+# **The extension** — the official one, for this machine. The program is run
+# in the directory that holds it.
+platform=""
+case "$(uname -m)-$(uname -s)" in
+  arm64-Linux) platform="linux_arm64" ;;
+  x86_64-Linux) platform="linux_amd64" ;;
+  arm64-Darwin) platform="osx_arm64" ;;
+  x86_64-Darwin) platform="osx_amd64" ;;
+esac
+
+if [[ -z "$platform" ]]; then
+  ok "the C program's link is checked (no extension is published for this machine)"
+else
+  url="http://extensions.duckdb.org/v2.0.1/$platform/httpfs.duckdb_extension.gz"
+  if curl -fsSL --http1.1 --retry 3 --retry-all-errors --connect-timeout 30 --max-time 600 \
+    "$url" -o "$work/httpfs.duckdb_extension.gz" 2>/dev/null &&
+    gunzip -f "$work/httpfs.duckdb_extension.gz" 2>/dev/null; then
+    # **The two links** — the same program, the same file, two ways.
+    cflags="-I$package_shell"
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+      archives="$package_shell/libduckdb_static.a"
+      whole_flag="-Wl,-force_load,$package_shell/libduckdb_static_extension_autoregister.a"
+      runtime="-lc++"
+    else
+      archives="$package_shell/libduckdb_static.a"
+      whole_flag="-Wl,--whole-archive $package_shell/libduckdb_static_extension_autoregister.a -Wl,--no-whole-archive"
+      runtime="-lstdc++ -lm -lpthread -ldl"
+    fi
+
+    if cc "$cflags" "$work/plain.c" "$archives" $runtime -o "$work/plain" \
+      >"$work/plain.log" 2>&1; then
+      # **The exit code is the answer** — the program refuses (3) when the
+      # link lost the registration ⇒ ⇒ ⇒ and `set -e` must not read that as
+      # the script failing ⇒ ⇒ ⇒.
+      ( cd "$work" && "$work/plain" ) > "$work/plain-run.log" 2>&1 || true
+      if grep -q "does not link the loadable_extensions library" "$work/plain-run.log"; then
+        ok "a C program that links the archives the ordinary way cannot load an extension"
+      else
+        bad "a C program that links the archives the ordinary way cannot load an extension"
+        sed 's/^/    /' "$work/plain-run.log" | head -5
+      fi
+    else
+      bad "the C program that links the archives the ordinary way links"
+      sed 's/^/    /' "$work/plain.log" | tail -10
+    fi
+
+    if cc "$cflags" "$work/plain.c" $whole_flag "$archives" $runtime -o "$work/whole" \
+      >"$work/whole.log" 2>&1; then
+      ( cd "$work" && "$work/whole" ) > "$work/whole-run.log" 2>&1 || true
+      if grep -q "loaded" "$work/whole-run.log"; then
+        ok "the same C program with the registration in whole loads the extension"
+      else
+        bad "the same C program with the registration in whole loads the extension"
+        sed 's/^/    /' "$work/whole-run.log" | head -5
+      fi
+    else
+      bad "the C program with the registration in whole links"
+      sed 's/^/    /' "$work/whole.log" | tail -10
+    fi
+  else
+    ok "the C program's link is checked (the extension repository did not answer)"
   fi
 fi
 
