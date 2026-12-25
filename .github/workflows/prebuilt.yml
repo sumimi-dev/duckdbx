@@ -165,6 +165,27 @@ jobs:
         if: runner.os == 'Windows'
         run: rustup component add llvm-tools
 
+      # **The disk** — the build makes a library of a gigabyte, and the
+      # runner's disk is not big. The images carry toolchains this
+      # repository does not use (the Android SDK, GHC, .NET), and on Windows
+      # they are as big as on Linux.
+      #
+      # **How much is left is printed** — a copy that fails because the disk
+      # is full says nothing about that (measured: the Windows arm64 job
+      # died after the build with exit code 4 and no message at all).
+      - name: Free the disk
+        shell: bash
+        run: |
+          set -uo pipefail
+          df -h . || true
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet || true
+          else
+            rm -rf "/c/Program Files/Android" "/c/ghc" "/c/Program Files/dotnet" || true
+          fi
+          echo "the disk now:"
+          df -h . || true
+
       # **bash** — the default shell on a Windows runner is PowerShell, and
       # the script is a shell script.
       #
