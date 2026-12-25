@@ -1565,7 +1565,17 @@ fi
 # in whole ⇒ ⇒ ⇒ and it is small ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ the library itself is linked
 # the ordinary way ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ what nothing references stays out ⇒ ⇒ ⇒
 # (on Linux there is no `dead_strip` ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ so it matters there).
-cp "$lib" "$pkg/$final_name"
+# **The disk before the copy** — the library is a gigabyte before the debug
+# information is stripped, and a copy that fails because the disk is full
+# says nothing about that (measured: the Windows arm64 job died here with
+# exit code 4 and no message at all).
+echo "  the disk before the copy:"
+df -h "$work" 2>/dev/null | tail -1 || true
+if ! cp "$lib" "$pkg/$final_name"; then
+  echo "  the library could not be copied into the package — the disk says:" >&2
+  df -h "$work" 2>/dev/null | tail -1 >&2 || true
+  exit 1
+fi
 if [[ "$target" == *windows* ]]; then
   # **Compiled here** — so that its initializer can be put in a later
   # section ⇒ ⇒ ⇒ (see `build_registration_windows`).
