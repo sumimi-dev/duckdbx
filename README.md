@@ -46,7 +46,8 @@ duckdb = { package = "duckdbx", version = "0.1", features = ["prebuilt"] }
 write, because this crate re-exports the bindings at its root.
 
 **The crate is on crates.io** — `duckdbx 0.1.0`, published from the tag
-`crate-v0.1.0` — and the dependency above is the whole of it. A **git**
+`crate-v0.1.0` — and the dependency above is the whole of it. The **tool** is
+there too, as `duckdbx-cli` (the same tag publishes both). A **git**
 dependency is pinned to a commit, so the lock file says a SHA and a new
 version does not arrive until somebody says so; **a version dependency says
 how far behind it is** ⇒ ⇒ ⇒ and that is the difference that matters when
@@ -327,7 +328,7 @@ build an asset is from. The manifest says which is which.
 | `scripts/test-extension-load.sh` | the package can load an extension — the official one, loaded from the disk, with the network taken away |
 | `scripts/test-features.sh` | the crate's features: what it passes through to the bindings, and that it does not pass through when it is not asked to |
 | `crates/duckdbx` | the link instructions — published on crates.io as `duckdbx` |
-| `crates/duckdbx-cli` | the tool that takes a package (`duckdbx fetch`) |
+| `crates/duckdbx-cli` | the tool that takes a package (`duckdbx fetch`) — published on crates.io as `duckdbx-cli` |
 | `crates/engine` | the build of the DuckDB that is packaged — it is not a default member, because building it compiles DuckDB |
 
 ## Licence
