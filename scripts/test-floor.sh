@@ -21,6 +21,15 @@
 #
 #     FLOOR_VM=test-box FLOOR_HOST=192.168.64.1
 #
+# **Starting it** — the machine is stopped when it is not in use, so this
+# script does not start it:
+#
+#     tart run test-box --no-graphics
+#
+# **`--no-graphics`** — the machine is headless: nothing looks at its
+# screen, and the window is the only thing the flag turns off ⇒ ⇒ ⇒ ⇒⇒⇒
+# **⇒ the floor check is a headless machine** ⇒⇒⇒.
+#
 # **The target** — the machine's own, or the other architecture of this
 # platform (Rosetta runs that one).
 set -euo pipefail
