@@ -1,7 +1,7 @@
 [package]
 name = "duckdbx"
 description = "Link the DuckDB that duckdbx compiled and published — for anybody who builds on top of DuckDB."
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

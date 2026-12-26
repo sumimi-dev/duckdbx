@@ -18,12 +18,17 @@ per target, checked before they are published.
 
 ```sh
 cargo install duckdbx-cli
-export DUCKDB_LIB_DIR="$(duckdbx fetch --target x86_64-unknown-linux-gnu)"
-# **And this one.** The bindings crate asks for a *dynamic* DuckDB unless it
-# is told to ask for the static one — and a dynamic one is not in the
-# package. Without it: `ld: library 'duckdb' not found`.
-export DUCKDB_STATIC=1
+eval "$(duckdbx fetch --target "$(rustc -vV | sed -n 's/^host: //p')" --export)"
 ```
+
+**The two variables, and why they have to be set before `cargo` starts.** The
+bindings crate reads them in its own build script, and a build script cannot
+set an environment variable for another crate's build script ⇒ ⇒ ⇒ so they
+come from the shell, and `--export` prints them in the form the shell takes:
+the directory the package is in, and `DUCKDB_STATIC=1` (the bindings crate
+asks for a *dynamic* DuckDB unless it is told to ask for the static one — and
+a dynamic one is not in the package. Without it: `ld: library 'duckdb' not
+found`).
 
 The DuckDB version comes from **your** `Cargo.lock`, so the package and your
 bindings cannot drift apart. The bytes that arrive are checked against the
@@ -53,9 +58,11 @@ cargo build --release
 
 ## The rules
 
-- **`DUCKDB_LIB_DIR` has to be set before `cargo` starts.** The bindings
-  crate reads it in its own build script, and a build script cannot set an
-  environment variable for another crate's build script.
+- **`DUCKDB_LIB_DIR` and `DUCKDB_STATIC` have to be set before `cargo`
+  starts.** The bindings crate reads them in its own build script, and a build
+  script cannot set an environment variable for another crate's build script
+  ⇒ ⇒ ⇒ so they come from the shell ⇒ ⇒ ⇒ (`duckdbx fetch --export` prints
+  them).
 - **`DUCKDB_STATIC=1` has to be set too**, for the same reason: without it
   the bindings crate asks the linker for a *dynamic* DuckDB, which is not in
   the package.

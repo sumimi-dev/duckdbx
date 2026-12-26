@@ -480,14 +480,14 @@ dependencies = [
 
 [[package]]
 name = "duckdbx"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "duckdb",
 ]
 
 [[package]]
 name = "duckdbx-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "serde_json",

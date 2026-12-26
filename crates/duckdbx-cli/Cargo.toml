@@ -1,13 +1,17 @@
 [package]
 name = "duckdbx-cli"
 description = "Fetch the DuckDB that duckdbx published — the engine, checked, for anybody who builds on top of DuckDB."
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 # **The crate's own page on crates.io** — what it is and how to use it.
 readme = "README.md"
+
+[lib]
+name = "duckdbx_cli"
+path = "src/lib.rs"
 
 [[bin]]
 name = "duckdbx"
