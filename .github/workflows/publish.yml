@@ -13,7 +13,19 @@
 # Triggered by:
 #   a tag        push `crate-v*` and it publishes
 #   by hand      to publish later
-name: publish-crates
+#
+# **Two crates, one file** — `duckdbx` (the library, with the link
+# instructions) and `duckdbx-cli` (the tool that takes the package) ⇒ ⇒ ⇒
+# they share a version and a tag ⇒ ⇒ ⇒ and each one is checked against
+# crates.io on its own ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ one of them may be there while the
+# other is not** ⇒⇒⇒.
+#
+# **The name of this file is `publish.yml`** ⇒ ⇒ ⇒ because that is what
+# crates.io's trusted publishing asks for: the trusted publisher of each
+# crate names the workflow file by name ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ the file's name and
+# the config's name are one thing** ⇒⇒⇒ ⇒⇒⇒ **⇒ so this file is not to be
+# renamed without changing the config on crates.io** ⇒⇒⇒.
+name: publish
 
 on:
   push:
