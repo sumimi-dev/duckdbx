@@ -7,11 +7,11 @@
 # provide a non-empty token" and stops ⇒ ⇒ ⇒.
 #
 # **The crate's version is its own** — it is not the DuckDB version ⇒ ⇒ ⇒
-# the tag is `crate-v<version>` ⇒ ⇒ ⇒ and the DuckDB's tag is
-# `duckdb-<version>` ⇒ ⇒ ⇒.
+# the tag is `v<version>` ⇒ ⇒ ⇒ (the shape this repo already uses: `v0.1.0`)
+# ⇒ ⇒ ⇒ and the DuckDB package's tag is `duckdb-<version>-<commit>` ⇒ ⇒ ⇒.
 #
 # Triggered by:
-#   a tag        push `crate-v*` and it publishes
+#   a tag        push `v*` and it publishes
 #   by hand      to publish later
 #
 # **Two crates, one file** — `duckdbx` (the library, with the link
@@ -29,7 +29,7 @@ name: publish
 
 on:
   push:
-    tags: ['crate-v*']
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -62,7 +62,7 @@ jobs:
             echo "this run was not started by a tag, so there is nothing to compare"
             exit 0
           fi
-          tag=${GITHUB_REF#refs/tags/crate-v}
+          tag=${GITHUB_REF#refs/tags/v}
           for crate in duckdbx duckdbx-cli; do
             version=$(grep -m1 '^version' "crates/$crate/Cargo.toml" | cut -d'"' -f2)
             if [ "$version" != "$tag" ]; then
@@ -81,7 +81,6 @@ jobs:
       - name: Is this version already on crates.io?
         id: published
         run: |
-          tag=${GITHUB_REF#refs/tags/crate-v}
           for crate in duckdbx duckdbx-cli; do
             version=$(grep -m1 '^version' "crates/$crate/Cargo.toml" | cut -d'"' -f2)
             status=$(curl -s -o /dev/null -w "%{http_code}" -A 'duckdbx-ci (https://github.com/sumimi-dev/duckdbx)' \
