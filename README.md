@@ -265,6 +265,8 @@ on Windows), or an extension that loads will crash the process.
 libduckdb_static.a                        the engine (duckdb_static.lib on Windows)
 libduckdb_static_extension_autoregister.a the registration of the statically
                                           linked extensions — it goes in whole
+deps/libduckdbx_cxxcompat.a               the one symbol macOS 15 does not have
+                                          (macOS only) — it goes in whole
 duckdb.h                                  the header
 version.txt                               the DuckDB version it was compiled from
 features.txt                              the extensions that are compiled in
@@ -273,6 +275,12 @@ link-search.txt                           the directories inside the package to 
 ```
 
 The whole contract is in [docs/package-format.md](docs/package-format.md).
+
+**The package carries the one symbol macOS 15 does not have** — the engine is
+compiled with a libc++ that is not Apple's own, and that one asks for
+`std::__1::__hash_memory`, which macOS 15's runtime does not have (it arrived
+in macOS 26) ⇒ ⇒ ⇒ and a program that links this package would die before its
+first line there ⇒ ⇒ ⇒ so the symbol travels with the package, in `deps/`.
 
 **The engine can load an extension from a file** — the ability to open a
 shared library and call into it. It is in the engine, and the registration

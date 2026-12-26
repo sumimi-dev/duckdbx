@@ -449,6 +449,46 @@ build_registration_windows() {
   MSYS2_ARG_CONV_EXCL='*' "$MSVC/lib.exe" -NOLOGO "-OUT:$(win_path "$out_file")" "${objects[@]}"
 }
 
+# **The one symbol the older macOS does not have.**
+#
+# **The engine asks for it** — it is compiled with a libc++ that is not
+# Apple's own (the package is built with zig, and zig carries LLVM's
+# headers) ⇒ ⇒ ⇒ and that libc++ says the runtime has the symbol ⇒ ⇒ ⇒
+# and macOS 15 does not have it ⇒ ⇒ ⇒ and a program that links this
+# package does not start there ⇒ ⇒ ⇒.
+#
+# **The package carries it** ⇒ ⇒ ⇒ in `deps/` ⇒ ⇒ ⇒ and the link line
+# says it goes in whole ⇒ ⇒ ⇒ — nothing names it: the engine's own object
+# files are what ask for it.
+#
+# **The compiler is the target's** ⇒ ⇒ ⇒ — the same rule the link plan
+# follows: a package for another platform is built with that platform's
+# compiler, not with the machine's.
+build_cxx_compat() {
+  local out_file="$1"
+  local source="$repo/scripts/compat/cxx-compat.cpp"
+  if [[ ! -f "$source" ]]; then
+    echo "the compatibility source is not there: $source" >&2
+    exit 1
+  fi
+  local object="$work/cxx-compat.o"
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    c++ -std=c++17 -fno-sanitize=undefined -c "$source" -o "$object" || exit 1
+  else
+    local arch="${target%%-*}"
+    "${ZIG:-zig}" c++ -target "${arch}-macos-none" -std=c++17 \
+      -fno-sanitize=undefined -c "$source" -o "$object" || exit 1
+  fi
+  mkdir -p "$(dirname "$out_file")"
+  rm -f "$out_file"
+  ar rcs "$out_file" "$object"
+  # **The same two steps the engine's archive goes through** — the debug
+  # information is not wanted in a release, and the format is the one
+  # Apple's linker reads.
+  strip_library "$out_file"
+  to_darwin_archive "$out_file"
+}
+
 # **The archive of that name** — the extension's own, or the capability's.
 # Each one is an archive of its own: the extension is not in the library, and
 # the loader is what pulls it in.
@@ -502,10 +542,14 @@ trial_link() {
   # their path, because nothing references them.
   local load=()
   for name in "${whole[@]}"; do
+    # **Where the archive is** — the engine's own are next to the header,
+    # the ones that travel with the package are in `deps/`.
+    local path="$pkg/$name"
+    [[ -f "$path" ]] || path="$pkg/deps/$name"
     if [[ "$target" == *apple* ]]; then
-      load+=("-Wl,-force_load,$pkg/$name")
+      load+=("-Wl,-force_load,$path")
     else
-      load+=(-Wl,--whole-archive "$pkg/$name" -Wl,--no-whole-archive)
+      load+=(-Wl,--whole-archive "$path" -Wl,--no-whole-archive)
     fi
   done
   # **The linker** — the **target's** toolchain, from the link plan. The
@@ -1596,6 +1640,13 @@ fi
 # **How to link** — the registration first (it is the whole archive), then
 # the library.
 link_lines=("duckdb_static_extension_autoregister:whole" "duckdb_static:static")
+
+# **The symbol the older macOS does not have** — the package carries it, so
+# a program that links this package starts on macOS 15.
+if [[ "$target" == *apple* ]]; then
+  build_cxx_compat "$pkg/deps/libduckdbx_cxxcompat.a"
+  link_lines+=("duckdbx_cxxcompat:whole")
+fi
 
 # **The Restart Manager** — DuckDB's Windows filesystem code uses it (it
 # unlocks the files another process has open), and the `duckdb` crate only

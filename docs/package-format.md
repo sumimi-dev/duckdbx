@@ -54,6 +54,7 @@ duckdb-<version>-manifest.json
 |---|---|
 | `libduckdb_static.a` | the engine. On Windows it is `duckdb_static.lib` |
 | `libduckdb_static_extension_autoregister.a` | the registration of the statically linked extensions — it goes in **whole** |
+| `deps/libduckdbx_cxxcompat.a` | the one symbol macOS 15 does not have — it goes in **whole** (macOS only) |
 | `duckdb.h` | the header the engine was built with |
 | `version.txt` | the DuckDB version it was compiled from — `2.0.1` |
 | `features.txt` | the extensions that are compiled in, one per line |
@@ -71,11 +72,12 @@ One line per library:
 | `name:whole` | the archive, members and all — the linker drops what nothing references |
 | `framework:Name` | a framework (macOS) |
 
-A package says two archives:
+A package says two archives, and three on macOS:
 
 ```
 duckdb_static_extension_autoregister:whole
 duckdb_static:static
+duckdbx_cxxcompat:whole
 ```
 
 **The order on the link line is not the order of the file.** The registration
@@ -87,6 +89,23 @@ registration last.
 ⇒ **The archives that go in whole come last on the link line**, whatever the
 file says. The `duckdbx` crate does that: it puts the ordinary libraries
 first and the whole ones after them.
+
+### The one symbol macOS 15 does not have
+
+**The engine asks for a symbol the older macOS does not have.** The engine is
+compiled with a libc++ that is not Apple's own — the package is built with
+zig, and zig carries LLVM's headers — and that libc++ says the runtime has
+`std::__1::__hash_memory` ⇒ ⇒ ⇒ and macOS 15's runtime does not have it ⇒ ⇒ ⇒
+(libc++ grew it in LLVM 21, and Apple's runtime got it in macOS 26) ⇒ ⇒ ⇒
+and a program that links this package dies before its first line there.
+
+⇒ **So the package carries the symbol** ⇒ ⇒ ⇒ in `deps/`, next to the
+archives that travel with it ⇒ ⇒ ⇒ and the link line says it goes in whole,
+because nothing names it: the engine's own object files are what ask for it.
+
+⇒ **It is libc++'s own hash** ⇒ ⇒ ⇒ — the same algorithm the runtime's copy
+computes ⇒ ⇒ ⇒ so a program on macOS 26 hashes what it would have hashed
+without the package's copy ⇒ ⇒ ⇒ and the archive is a few kilobytes.
 
 ### A C program
 
@@ -105,7 +124,8 @@ package: `-lc++` on macOS (`-lstdc++` on Linux with GCC). A C program that
 links the two archives without it fails with undefined symbols. The runtime
 the engine was compiled against is the one the machine has — so a program
 built against this package needs a macOS whose C++ runtime has the symbols
-the engine asks for (see issue #3).
+the engine asks for (see issue #3), and the package carries the one symbol
+that macOS 15 is missing.
 
 ⇒ **Without the whole-archive part the registration is dropped** — the
 linker pulls a member out of an archive only when something asks for it,
