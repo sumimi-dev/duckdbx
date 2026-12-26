@@ -23,16 +23,24 @@
 //
 // **The size.** A few kilobytes — the hash is inlined, and the object is
 // stripped before it goes into the package.
+//
+// **The definition is weak** ⇒ ⇒ ⇒ and that is not a detail: a program that
+// links a C++ runtime of its own (the toolchain's own libc++, statically)
+// has that symbol too ⇒ ⇒ ⇒ and two strong definitions of one symbol are a
+// link error ⇒ ⇒ ⇒ while a weak one steps aside for the strong one ⇒ ⇒ ⇒.
+// The weak definition is used when nothing else has the symbol ⇒ ⇒ ⇒ which
+// is the case that matters: macOS 15's runtime does not have it.
 
 #include <cstddef>
 #include <functional>
 
 // **The name the engine asks for** — the mangled one, so the linker is not
 // told which namespace it lives in.
-extern "C" std::size_t duckdbx_hash_memory(const void*, std::size_t)
+extern "C" __attribute__((weak)) std::size_t duckdbx_hash_memory(const void*, std::size_t)
     __asm__("__ZNSt3__113__hash_memoryEPKvm");
 
-extern "C" std::size_t duckdbx_hash_memory(const void* data, std::size_t size) {
+extern "C" __attribute__((weak)) std::size_t duckdbx_hash_memory(const void* data,
+                                                                  std::size_t size) {
     // **libc++'s own hash** — the same one the runtime's copy computes.
     return std::__1::__murmur2_or_cityhash<std::size_t>()(data, size);
 }
