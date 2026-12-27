@@ -1,7 +1,7 @@
 [package]
 name = "duckdbx-cli"
 description = "Fetch the DuckDB that duckdbx published — the engine, checked, for anybody who builds on top of DuckDB."
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
