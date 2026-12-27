@@ -191,6 +191,14 @@ pub fn lock_duckdb_version(root: &Path) -> Result<String> {
     Ok(decode_duckdb_version(&encoded))
 }
 
+/// **The same three functions are in this crate's build script** ⇒ ⇒ ⇒ and
+/// that is not an oversight ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ a build script cannot use
+/// the code of a crate that depends on it** ⇒ ⇒ ⇒ (the tool depends on the
+/// library ⇒ ⇒ ⇒ so the library's build script cannot depend on the tool
+/// ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ cargo would have a cycle** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+/// so the reading of the lock file is written twice** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+/// and the two must agree** ⇒ ⇒ ⇒ (the build script refuses a package whose
+/// version is not the one the lock file says) ⇒⇒⇒.
 /// **The DuckDB version a `libduckdb-sys` version stands for.**
 ///
 /// `1.20001.0` ⇒ `2.0.1`: the number after the dot is the DuckDB version

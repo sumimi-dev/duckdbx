@@ -260,6 +260,14 @@ fn main() {
 /// which `libduckdb-sys` this build has, and that is the version the package
 /// has to be.
 ///
+/// **The same three functions are in the tool's crate** ⇒ ⇒ ⇒ and that is not
+/// an oversight ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ a build script cannot use the code of a
+/// crate that depends on it** ⇒ ⇒ ⇒ (the tool depends on the library ⇒ ⇒ ⇒
+/// so this build script cannot depend on the tool ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+/// cargo would have a cycle** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ so the reading of the
+/// lock file is written twice** ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ and the two must
+/// agree** ⇒ ⇒ ⇒ (the check below stops the build when they do not) ⇒⇒⇒.
+///
 /// **Nothing found is not an error.** A build without a lock file (a single
 /// crate, a vendored tree) cannot say, and a check that cannot say must not
 /// stop a build that might be right.

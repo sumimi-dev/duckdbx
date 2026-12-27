@@ -8,6 +8,7 @@
 //! **It is not a default member of the workspace.** Building it compiles
 //! DuckDB, which takes minutes; the checks that do not need a package must
 //! not pay for it. The packager asks for it by name.
-
-/// The DuckDB version this repository packages.
-pub const VERSION: &str = "2.0.1";
+//!
+//! **The DuckDB version is the dependency's** (`duckdb = "=1.20001.0"`) ⇒ ⇒ ⇒
+//! so there is no version to keep here ⇒ ⇒ ⇒ and a second place to keep it
+//! is a second place to forget it ⇒⇒⇒.

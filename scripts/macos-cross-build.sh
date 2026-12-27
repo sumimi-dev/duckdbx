@@ -13,13 +13,29 @@
 # **What this cannot do** — run what it builds. The result has to be checked
 # on a Mac.
 #
-#     ./scripts/macos-cross-build.sh aarch64-apple-darwin
+#     scripts/macos-cross-build.sh <apple target> <build dir> [cargo arguments]
+#
+# **The build dir** — where the product is built ⇒ ⇒ ⇒ **⇒ ⇒ ⇒ this script
+# lives in the repository that owns the tooling** (this one) ⇒ ⇒ ⇒ **⇒ ⇒ ⇒
+# not in the one that owns the product** ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ so the two are
+# told apart** ⇒⇒⇒.
+#
+# **The cargo arguments** — which product, and with what features ⇒ ⇒ ⇒
+# (`--bin dudb`, or `-p sumimi --bin sumimi --no-default-features --features
+# duckdb-prebuilt,tls`) ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ one script for every consumer**
+# ⇒⇒⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ and one copy of the wrappers and the stubs** ⇒⇒⇒.
 set -eu
 
-TARGET="${1:?usage: macos-cross-build.sh <apple target>}"
+TARGET="${1:?usage: macos-cross-build.sh <apple target> <build dir> [cargo arguments]}"
 shift
-ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-STUBS="$ROOT/scripts/macos-frameworks"
+BUILD="${1:?usage: macos-cross-build.sh <apple target> <build dir> [cargo arguments]}"
+shift
+
+# **The tooling's own directory** — the wrappers and the framework stubs are
+# here ⇒ ⇒ ⇒ and they are here because this repository is the one that owns
+# the engine ⇒⇒⇒.
+SCRIPTS="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+STUBS="$SCRIPTS/macos-frameworks"
 
 case "$TARGET" in
   aarch64-apple-darwin | x86_64-apple-darwin) ;;
@@ -32,12 +48,12 @@ esac
 # **The build machine's paths are not in the binary** — the panic locations
 # carry the source path, and that path is the build machine's home
 # directory.
-export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-F$STUBS -C link-arg=-L$STUBS -C link-arg=-lobjc --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry=/cargo --remap-path-prefix=$ROOT=/src"
+export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-F$STUBS -C link-arg=-L$STUBS -C link-arg=-lobjc --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry=/cargo --remap-path-prefix=$BUILD=/src"
 
 # **The C++ half needs its own** — the compiler writes the source path into
 # the assert messages, and that path is the build machine's home directory.
-export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$ROOT=."
-export CXXFLAGS="${CXXFLAGS:-} -ffile-prefix-map=$ROOT=."
+export CFLAGS="${CFLAGS:-} -ffile-prefix-map=$BUILD=."
+export CXXFLAGS="${CXXFLAGS:-} -ffile-prefix-map=$BUILD=."
 
 # The linker wrapper: zig's driver splits a `-Wl,` list on commas, and rustc
 # hands it `-Wl,-force_load <archive>` and `-Wl,-dead_strip`.
@@ -61,14 +77,14 @@ UNSET=""
 DASHED="$(echo "$TARGET" | tr '[:upper:]' '[:lower:]')"
 UNDERSCORED="$(echo "$DASHED" | tr '-' '_')"
 
-cd "$ROOT"
+cd "$BUILD"
 exec env $UNSET \
-  "CC_${DASHED}=$ROOT/scripts/zig-macos-cc.py" \
-  "CC_${UNDERSCORED}=$ROOT/scripts/zig-macos-cc.py" \
-  "CXX_${DASHED}=$ROOT/scripts/zig-macos-cxx.py" \
-  "CXX_${UNDERSCORED}=$ROOT/scripts/zig-macos-cxx.py" \
-  "CC_TARGET=$ROOT/scripts/zig-macos-cc.py" \
-  "CXX_TARGET=$ROOT/scripts/zig-macos-cxx.py" \
-  "CARGO_TARGET_${TRIPLE}_LINKER=$ROOT/scripts/zig-macos-linker.py" \
+  "CC_${DASHED}=$SCRIPTS/zig-macos-cc.py" \
+  "CC_${UNDERSCORED}=$SCRIPTS/zig-macos-cc.py" \
+  "CXX_${DASHED}=$SCRIPTS/zig-macos-cxx.py" \
+  "CXX_${UNDERSCORED}=$SCRIPTS/zig-macos-cxx.py" \
+  "CC_TARGET=$SCRIPTS/zig-macos-cc.py" \
+  "CXX_TARGET=$SCRIPTS/zig-macos-cxx.py" \
+  "CARGO_TARGET_${TRIPLE}_LINKER=$SCRIPTS/zig-macos-linker.py" \
   "ZIG_LINK_TARGET=$TARGET" \
-  cargo zigbuild --release --target "$TARGET" --bin dudb "$@"
+  cargo zigbuild --release --target "$TARGET" "$@"

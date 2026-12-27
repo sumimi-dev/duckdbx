@@ -12,6 +12,14 @@ publish = false
 name = "duckdbx_engine"
 path = "src/lib.rs"
 
+# **The lint that says the dependency is unused** ⇒ ⇒ ⇒ it is not ⇒ ⇒ ⇒ the
+# crate holds no code on purpose ⇒ ⇒ ⇒ what the dependency does is compile
+# the amalgamation ⇒ ⇒ ⇒ and cargo cannot see that ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ so
+# the warning is silenced here, with the reason** ⇒⇒⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ the
+# dependency stays load-bearing** ⇒⇒⇒.
+[lints.cargo]
+unused_dependencies = "allow"
+
 [dependencies]
 # **The DuckDB that is packaged.** The version is pinned, because the package
 # says which DuckDB it is and the bindings have to be for that one.
@@ -20,6 +28,10 @@ path = "src/lib.rs"
 # it and leaves the archive in its build directory, which is where the
 # packager takes it from. `parquet` and `json` are the extensions that go
 # into the package.
+#
+# **Nothing in this crate uses it** ⇒ ⇒ ⇒ and that is the point ⇒ ⇒ ⇒ it is
+# here so that the amalgamation is compiled with these flags ⇒ ⇒ ⇒ (the
+# archive is the package's) ⇒⇒⇒.
 duckdb = { version = "=1.20001.0", default-features = false, features = [
     "bundled",
     "parquet",

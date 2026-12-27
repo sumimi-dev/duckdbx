@@ -237,6 +237,18 @@ jobs:
           echo "the package: $package"
           ./scripts/test-end-to-end.sh "$package"
 
+      # **The size gate** — a gate that has never been seen to fail is not a
+      # gate ⇒ ⇒ ⇒ so the limit is one byte here and the build has to stop
+      # ⇒ ⇒ ⇒ ⇒⇒⇒ **⇒ ⇒ ⇒ the probe is already built (the step above built
+      # it) ⇒ ⇒ ⇒ so this is a check, not another build** ⇒⇒⇒ ⇒⇒⇒ **⇒ ⇒ ⇒
+      # and it runs on every target the packages are built for** ⇒⇒⇒.
+      - name: The size gate stops the build
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="$(ls out/duckdb-*.tar.xz | head -1)"
+          ./scripts/test-size-gate.sh "$package"
+
       # **The consumer's shapes** — the ways a downstream program can depend
       # on this crate, and what each one is supposed to do.
       #
