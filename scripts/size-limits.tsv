@@ -18,9 +18,24 @@
 x86_64-pc-windows-msvc	26214400
 aarch64-pc-windows-msvc	26214400
 #
-# **20 MB elsewhere** — the rule the product's own release packages follow
-# (D-086).
-x86_64-unknown-linux-gnu	20971520
-aarch64-unknown-linux-gnu	20971520
-aarch64-apple-darwin	20971520
-x86_64-apple-darwin	20971520
+# **24 MB elsewhere** — the rule the product's own release packages follow
+# (D-086). **It was 20 MB** ⇒ ⇒ — and the telemetry moved it ⇒ ⇒ ⇒ (the
+# full-text index and the Chinese dictionary that comes with it ⇒ ⇒ ⇒) ⇒ ⇒.
+#
+# ⇒ ⇒ **The measured sizes of v0.23.0** ⇒ ⇒ — the compressed binary of the
+# product on each target ⇒ ⇒ ⇒ — and the biggest is the Linux one ⇒ ⇒ ⇒:
+#
+# | | |
+# |---|---|
+# | macOS arm64 | 19.4 MB (passed at 20) |
+# | macOS x64 | 21,484,172 B (was over) |
+# | Linux arm64 | 21,335,136 B (was over) |
+# | Linux x64 | 23,387,344 B (was over) |
+# | Windows arm64 · x64 | passed at 25 |
+#
+# ⇒ ⇒ **24 MB leaves room** ⇒ ⇒ — 1.8 MB over the biggest one ⇒ ⇒ ⇒ — and
+# the next thing that grows the product has to say why ⇒ ⇒ ⇒.
+x86_64-unknown-linux-gnu	25165824
+aarch64-unknown-linux-gnu	25165824
+aarch64-apple-darwin	25165824
+x86_64-apple-darwin	25165824
